@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>丁玉龙 - 个人主页</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  body {
+    font-family: 'Noto Sans SC', sans-serif;
+    background: #0a0e17;
+    color: #e0e6ed;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ---- 动态网格背景 ---- */
+  .bg-grid {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background-image:
+      linear-gradient(rgba(0, 229, 255, 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 229, 255, 0.04) 1px, transparent 1px);
+    background-size: 60px 60px;
+    z-index: 0;
+    animation: gridPulse 4s ease-in-out infinite;
+  }
+
+  @keyframes gridPulse {
+    0%, 100% { opacity: 0.6; }
+    50% { opacity: 1; }
+  }
+
+  /* ---- 顶部光晕 ---- */
+  .glow-orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(120px);
+    z-index: 0;
+    pointer-events: none;
+  }
+  .glow-orb.top {
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, rgba(0, 180, 255, 0.18), transparent 70%);
+    top: -200px; right: -100px;
+  }
+  .glow-orb.bottom {
+    width: 400px; height: 400px;
+    background: radial-gradient(circle, rgba(0, 229, 255, 0.12), transparent 70%);
+    bottom: -150px; left: -100px;
+  }
+
+  /* ---- 主容器 ---- */
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 40px 24px 60px;
+  }
+
+  /* ---- 头部 ---- */
+  .header {
+    text-align: center;
+    padding: 60px 0 40px;
+  }
+
+  .avatar-ring {
+    width: 100px;
+    height: 100px;
+    margin: 0 auto 28px;
+    border-radius: 50%;
+    background: conic-gradient(#00e5ff, #0066ff, #7b2fff, #00e5ff);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: rotateRing 4s linear infinite;
+  }
+
+  @keyframes rotateRing {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+
+  .avatar-inner {
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
+    background: #0a0e17;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Orbitron', monospace;
+    font-size: 36px;
+    font-weight: 700;
+    color: #00e5ff;
+  }
+
+  .name {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(28px, 5vw, 44px);
+    font-weight: 900;
+    letter-spacing: 4px;
+    background: linear-gradient(135deg, #00e5ff 0%, #7b2fff 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 8px;
+  }
+
+  .subtitle {
+    font-size: 16px;
+    color: #5a6a80;
+    letter-spacing: 6px;
+    font-weight: 300;
+    margin-bottom: 16px;
+  }
+
+  .major-tag {
+    display: inline-block;
+    padding: 6px 20px;
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    border-radius: 20px;
+    font-size: 14px;
+    color: #00e5ff;
+    letter-spacing: 2px;
+    font-weight: 400;
+    backdrop-filter: blur(10px);
+    background: rgba(0, 229, 255, 0.06);
+  }
+
+  /* ---- 卡片通用 ---- */
+  .card {
+    background: rgba(14, 18, 28, 0.75);
+    border: 1px solid rgba(0, 229, 255, 0.12);
+    border-radius: 16px;
+    padding: 32px;
+    margin-bottom: 24px;
+    backdrop-filter: blur(20px);
+    transition: border-color 0.4s, box-shadow 0.4s;
+  }
+
+  .card:hover {
+    border-color: rgba(0, 229, 255, 0.30);
+    box-shadow: 0 0 30px rgba(0, 229, 255, 0.06);
+  }
+
+  .card h2 {
+    font-family: 'Orbitron', monospace;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: #00e5ff;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .card h2::before {
+    content: '';
+    display: inline-block;
+    width: 6px;
+    height: 18px;
+    background: linear-gradient(180deg, #00e5ff, #7b2fff);
+    border-radius: 3px;
+  }
+
+  /* ---- 关于我 ---- */
+  .about-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+  }
+
+  .info-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    background: rgba(0, 229, 255, 0.04);
+    border-radius: 10px;
+    border: 1px solid rgba(0, 229, 255, 0.08);
+    font-size: 14px;
+  }
+
+  .info-icon {
+    width: 36px; height: 36px;
+    border-radius: 8px;
+    background: rgba(0, 229, 255, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+
+  .info-label {
+    font-size: 11px;
+    color: #5a6a80;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .info-value {
+    font-size: 14px;
+    color: #c8d6e5;
+    font-weight: 500;
+  }
+
+  /* ---- 自我介绍 ---- */
+  .intro-text {
+    line-height: 1.9;
+    color: #b0bec5;
+    font-size: 15px;
+    font-weight: 300;
+  }
+
+  .intro-text strong {
+    color: #00e5ff;
+    font-weight: 500;
+  }
+
+  /* ---- 兴趣标签 ---- */
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .tag {
+    padding: 8px 18px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 1px;
+    border: 1px solid rgba(0, 229, 255, 0.2);
+    background: rgba(0, 229, 255, 0.06);
+    color: #80deea;
+    transition: all 0.3s;
+  }
+
+  .tag:hover {
+    background: rgba(0, 229, 255, 0.15);
+    border-color: #00e5ff;
+    color: #fff;
+    box-shadow: 0 0 16px rgba(0, 229, 255, 0.15);
+  }
+
+  /* ---- 联系方式 + 二维码 ---- */
+  .contact-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+
+  @media (max-width: 600px) {
+    .contact-grid {
+      grid-template-columns: 1fr;
+    }
+    .card {
+      padding: 22px;
+    }
+  }
+
+  .contact-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .contact-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+    color: #b0bec5;
+  }
+
+  .contact-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: #00e5ff;
+    box-shadow: 0 0 8px rgba(0, 229, 255, 0.5);
+    flex-shrink: 0;
+  }
+
+  .qr-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .qr-placeholder {
+    width: 160px;
+    height: 160px;
+    border: 2px dashed rgba(0, 229, 255, 0.25);
+    border-radius: 16px;
+    background: rgba(0, 229, 255, 0.03);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: #3a5070;
+    font-size: 13px;
+    letter-spacing: 1px;
+    transition: all 0.3s;
+  }
+
+  .qr-placeholder:hover {
+    border-color: rgba(0, 229, 255, 0.5);
+    background: rgba(0, 229, 255, 0.06);
+  }
+
+  .qr-icon {
+    font-size: 40px;
+    opacity: 0.6;
+  }
+
+  .qr-hint {
+    font-size: 11px;
+    color: #3a5070;
+    letter-spacing: 1px;
+  }
+
+  /* ---- 页脚 ---- */
+  .footer {
+    text-align: center;
+    padding: 20px 0 0;
+    font-size: 12px;
+    color: #2a3a50;
+    letter-spacing: 3px;
+  }
+
+  /* ---- 分隔线 ---- */
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(0,229,255,0.2), transparent);
+    margin: 8px 0 24px;
+  }
+
+  /* ---- 工具集导航 ---- */
+  .tool-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 600px) {
+    .tool-grid { grid-template-columns: 1fr; }
+  }
+
+  .tool-card {
+    display: block;
+    text-decoration: none;
+    background: rgba(14,18,28,0.75);
+    border: 1px solid rgba(0,229,255,0.12);
+    border-radius: 16px;
+    padding: 28px 24px;
+    backdrop-filter: blur(20px);
+    transition: all 0.4s;
+    position: relative;
+    overflow: hidden;
+  }
+  .tool-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 3px;
+    background: linear-gradient(90deg, #00e5ff, #7b2fff);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.4s;
+  }
+  .tool-card:hover::before { transform: scaleX(1); }
+  .tool-card:hover {
+    border-color: rgba(0,229,255,0.35);
+    box-shadow: 0 8px 32px rgba(0,229,255,0.08);
+    transform: translateY(-2px);
+  }
+  .tool-card .tool-icon {
+    font-size: 36px;
+    margin-bottom: 12px;
+  }
+  .tool-card h3 {
+    font-family: 'Orbitron', monospace;
+    font-size: 15px;
+    letter-spacing: 3px;
+    color: #e0e6ed;
+    margin-bottom: 6px;
+  }
+  .tool-card p {
+    font-size: 13px;
+    color: #5a6a80;
+    letter-spacing: 1px;
+    line-height: 1.6;
+  }
+  .tool-card .tool-arrow {
+    position: absolute;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 20px;
+    color: #3a5070;
+    transition: all 0.3s;
+  }
+  .tool-card:hover .tool-arrow {
+    color: #00e5ff;
+    right: 16px;
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-grid"></div>
+<div class="glow-orb top"></div>
+<div class="glow-orb bottom"></div>
+
+<div class="container">
+
+  <!-- ========== HEADER ========== -->
+  <header class="header">
+    <div class="avatar-ring">
+      <div class="avatar-inner">丁</div>
+    </div>
+    <h1 class="name">丁玉龙</h1>
+    <p class="subtitle">DING YULONG</p>
+    <span class="major-tag">智能车辆工程</span>
+  </header>
+
+  <!-- ========== 基本信息 ========== -->
+  <section class="card">
+    <h2>基本信息</h2>
+    <div class="about-grid">
+      <div class="info-item">
+        <div class="info-icon">&#127891;</div>
+        <div>
+          <div class="info-label">年级</div>
+          <div class="info-value">大一 · 2025级</div>
+        </div>
+      </div>
+      <div class="info-item">
+        <div class="info-icon">&#9881;&#65039;</div>
+        <div>
+          <div class="info-label">专业</div>
+          <div class="info-value">智能车辆工程</div>
+        </div>
+      </div>
+      <div class="info-item">
+        <div class="info-icon">&#127758;</div>
+        <div>
+          <div class="info-label">家乡</div>
+          <div class="info-value">待填写</div>
+        </div>
+      </div>
+      <div class="info-item">
+        <div class="info-icon">&#127919;</div>
+        <div>
+          <div class="info-label">MBTI</div>
+          <div class="info-value">待探索</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 自我介绍 ========== -->
+  <section class="card">
+    <h2>自我介绍</h2>
+    <p class="intro-text">
+      大家好，我是<strong>丁玉龙</strong>，一名<strong>智能车辆工程</strong>专业的大一新生。
+      怀揣对<strong>智能驾驶</strong>和<strong>汽车科技</strong>的浓厚兴趣踏入大学校园，
+      希望在这里打好坚实基础，探索<strong>自动驾驶</strong>、<strong>车联网</strong>以及
+      <strong>新能源汽车</strong>等前沿领域。
+    </p>
+    <br>
+    <p class="intro-text">
+      在课余时间，我喜欢钻研新技术，对<strong>编程</strong>和<strong>硬件设计</strong>充满热情。
+      性格开朗、乐于合作，渴望结识志同道合的朋友，一起参加科创竞赛，
+      共同成长。期待在未来的四年里，成为更好的自己。
+    </p>
+  </section>
+
+  <!-- ========== 兴趣方向 ========== -->
+  <section class="card">
+    <h2>兴趣方向</h2>
+    <div class="tags">
+      <span class="tag">自动驾驶</span>
+      <span class="tag">新能源汽车</span>
+      <span class="tag">车联网 V2X</span>
+      <span class="tag">嵌入式开发</span>
+      <span class="tag">Python / C++</span>
+      <span class="tag">机器学习</span>
+      <span class="tag">计算机视觉</span>
+      <span class="tag">机器人竞赛</span>
+    </div>
+  </section>
+
+  <!-- ========== 工具集 ========== -->
+  <section class="card">
+    <h2>创意工具</h2>
+    <div class="tool-grid">
+      <a href="photo-enhance.html" class="tool-card">
+        <div class="tool-icon">&#127912;</div>
+        <h3>AUTO ENHANCE</h3>
+        <p>自动修图 · 一键美化<br>滤镜 / 调色 / 锐化</p>
+        <span class="tool-arrow">&#10132;</span>
+      </a>
+      <a href="beat-sync.html" class="tool-card">
+        <div class="tool-icon">&#127926;</div>
+        <h3>BEAT SYNC</h3>
+        <p>自动卡点 · 音乐节拍<br>图片随节奏切换</p>
+        <span class="tool-arrow">&#10132;</span>
+      </a>
+      <a href="dns-optimizer.html" class="tool-card">
+        <div class="tool-icon">&#127760;</div>
+        <h3>DNS OPTIMIZER</h3>
+        <p>智能优选 · 极速解析<br>DNS 测速 / 一键加速</p>
+        <span class="tool-arrow">&#10132;</span>
+      </a>
+      <a href="network-check.html" class="tool-card">
+        <div class="tool-icon">&#128736;</div>
+        <h3>NETWORK DOCTOR</h3>
+        <p>网页无法访问 · 自动修复<br>诊断 + 浏览器修复 + 脚本</p>
+        <span class="tool-arrow">&#10132;</span>
+      </a>
+    </div>
+  </section>
+
+  <!-- ========== 联系方式 + 二维码 ========== -->
+  <section class="card">
+    <h2>联系方式</h2>
+    <div class="contact-grid">
+      <div class="contact-list">
+        <div class="contact-item">
+          <div class="contact-dot"></div>
+          <span>&#128231; 邮箱：待填写</span>
+        </div>
+        <div class="contact-item">
+          <div class="contact-dot"></div>
+          <span>&#128241; 微信：待填写</span>
+        </div>
+        <div class="contact-item">
+          <div class="contact-dot"></div>
+          <span>&#128187; GitHub：待填写</span>
+        </div>
+        <div class="contact-item">
+          <div class="contact-dot"></div>
+          <span>&#128172; QQ：待填写</span>
+        </div>
+      </div>
+      <div class="qr-box">
+        <div class="qr-placeholder">
+          <div class="qr-icon">&#128267;</div>
+          <span>微信名片</span>
+          <div class="qr-hint">请将二维码图片<br>替换至此区域</div>
+        </div>
+      </div>
+    </div>
+    <div class="divider" style="margin: 16px 0 0;"></div>
+    <p style="text-align:center;font-size:12px;color:#2a3a50;letter-spacing:1px;">
+      SCAN TO ADD · 期待与你相识
+    </p>
+  </section>
+
+  <footer class="footer">
+    &copy; 2026 丁玉龙 · DESIGNED WITH &#9829;
+  </footer>
+
+</div>
+</body>
+</html>
