@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>减速器装配图 - SVG预览 + DXF下载</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family: 'Microsoft YaHei', sans-serif; background:#1a1a2e; color:#eee; display:flex; height:100vh; }
+  .panel { width:300px; background:#16213e; padding:16px; overflow-y:auto; flex-shrink:0; }
+  .panel h3 { margin:12px 0 8px; color:#e94560; border-bottom:1px solid #333; padding-bottom:4px; }
+  .panel label { display:block; font-size:12px; margin:6px 0 2px; color:#aaa; }
+  .panel input { width:100%; padding:6px 8px; background:#0f3460; border:1px solid #333; color:#eee; border-radius:4px; font-size:13px; }
+  .viewer { flex:1; display:flex; flex-direction:column; overflow:auto; }
+  .toolbar { display:flex; gap:8px; padding:10px 16px; background:#16213e; flex-shrink:0; }
+  .toolbar button { padding:8px 16px; border:none; border-radius:6px; cursor:pointer; font-size:13px; font-weight:bold; }
+  .btn-dxf { background:#e94560; color:#fff; }
+  .btn-reset { background:#0f3460; color:#eee; }
+  .svg-wrap { flex:1; overflow:auto; padding:20px; display:flex; justify-content:center; align-items:flex-start; }
+  svg { background:#fff; border-radius:4px; box-shadow:0 0 20px rgba(0,0,0,0.5); }
+  .info { padding:10px 16px; background:#16213e; font-size:12px; color:#888; flex-shrink:0; }
+  .panel .note { font-size:11px; color:#666; margin-top:4px; }
+  .section-title { font-weight:bold; color:#e94560; margin-top:12px; }
+</style>
+</head>
+<body>
+
+<div class="panel">
+  <h2 style="color:#e94560;font-size:16px;">⚙️ 一级圆柱齿轮减速器</h2>
+  <p style="font-size:11px;color:#666;">装配图参数设置</p>
+
+  <h3>齿轮参数</h3>
+  <label>小齿轮齿数 z₁</label>
+  <input id="z1" type="number" value="20" step="1">
+  <label>大齿轮齿数 z₂</label>
+  <input id="z2" type="number" value="80" step="1">
+  <label>模数 m (mm)</label>
+  <input id="m" type="number" value="3" step="0.5">
+  <label>齿宽 b (mm)</label>
+  <input id="b" type="number" value="60" step="1">
+
+  <h3>轴参数</h3>
+  <label>高速轴直径 ds₁ (mm)</label>
+  <input id="ds1" type="number" value="25" step="1">
+  <label>低速轴直径 ds₂ (mm)</label>
+  <input id="ds2" type="number" value="40" step="1">
+
+  <h3>箱体参数</h3>
+  <label>壁厚 (mm)</label>
+  <input id="wall" type="number" value="8" step="1">
+  <label>底板厚 (mm)</label>
+  <input id="floor" type="number" value="15" step="1">
+  <label>轴承跨度 (mm)</label>
+  <input id="span" type="number" value="180" step="5">
+  <label>箱座高度 (mm)</label>
+  <input id="baseH" type="number" value="180" step="5">
+
+  <h3>轴承参数</h3>
+  <label>高速轴轴承外径 (mm)</label>
+  <input id="brgD1" type="number" value="52" step="1">
+  <label>高速轴轴承宽度 (mm)</label>
+  <input id="brgW1" type="number" value="18" step="1">
+  <label>低速轴轴承外径 (mm)</label>
+  <input id="brgD2" type="number" value="80" step="1">
+  <label>低速轴轴承宽度 (mm)</label>
+  <input id="brgW2" type="number" value="23" step="1">
+
+  <p class="note" style="margin-top:16px;">修改参数后点击"重新生成"更新视图。<br>下拉到 SVG 底部可看到标题栏和明细栏。</p>
+</div>
+
+<div class="viewer">
+  <div class="toolbar">
+    <button class="btn-dxf" onclick="downloadDXF()">⬇ 下载 DXF 文件</button>
+    <button class="btn-reset" onclick="resetAndRedraw()">🔄 重新生成</button>
+    <span style="margin-left:auto;color:#888;font-size:12px;align-self:center;">
+      中心距: <span id="centerDist" style="color:#e94560;font-weight:bold;">--</span> mm
+    </span>
+  </div>
+  <div class="svg-wrap">
+    <svg id="mainSvg" xmlns="http://www.w3.org/2000/svg" viewBox="-400 -350 1000 1000" width="1200" height="1200">
+    </svg>
+  </div>
+  <div class="info">
+    💡 提示：用 AutoCAD / CAXA / LibreCAD 打开下载的 DXF 文件进行后续编辑。SVG 预览仅供参考，DXF 中实体按精确坐标生成。
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+//  参数读取
+// ═══════════════════════════════════════════
+function getParams() {
+  const v = id => parseFloat(document.getElementById(id).value) || 0;
+  const p = {
+    z1: v('z1'), z2: v('z2'), m: v('m'), b: v('b'),
+    ds1: v('ds1'), ds2: v('ds2'),
+    wall: v('wall'), floor: v('floor'),
+    bearingSpan: v('span'), baseH: v('baseH'),
+    brgD1: v('brgD1'), brgW1: v('brgW1'),
+    brgD2: v('brgD2'), brgW2: v('brgW2'),
+  };
+  p.d1 = p.z1 * p.m;
+  p.d2 = p.z2 * p.m;
+  p.da1 = p.d1 + 2 * p.m;
+  p.da2 = p.d2 + 2 * p.m;
+  p.a = (p.d1 + p.d2) / 2;
+  p.bearingSpan = Math.max(p.bearingSpan, p.b + 40);
+  document.getElementById('centerDist').textContent = p.a.toFixed(1);
+  return p;
+}
+
+// ═══════════════════════════════════════════
+//  SVG 绘制
+// ═══════════════════════════════════════════
+const NS = 'http://www.w3.org/2000/svg';
+
+function mk(tag, attrs = {}) {
+  const el = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    el.setAttribute(k, v);
+  }
+  return el;
+}
+
+function draw() {
+  const svg = document.getElementById('mainSvg');
+  svg.innerHTML = '';
+  const p = getParams();
+
+  // 定义
+  const defs = mk('defs');
+  // 剖切线 pattern
+  const pat = mk('pattern', { id:'hatch', width:'5', height:'5', patternTransform:'rotate(45)', patternUnits:'userSpaceOnUse' });
+  pat.appendChild(mk('line', { x1:'0', y1:'0', x2:'0', y2:'5', stroke:'#999', 'stroke-width':'0.6' }));
+  defs.appendChild(pat);
+
+  // 箭头 marker
+  const arrow = mk('marker', { id:'arrow', markerWidth:'10', markerHeight:'7', refX:'10', refY:'3.5', orient:'auto' });
+  arrow.appendChild(mk('polygon', { points:'0 0, 10 3.5, 0 7', fill:'#c00' }));
+  defs.appendChild(arrow);
+  svg.appendChild(defs);
+
+  // 图层组
+  const layers = {};
+  ['housing','center','gear','shaft','bearing','bolt','pin','seal','oil','vent','hatch','dim','text','title'].forEach(name => {
+    layers[name] = mk('g', { class: name });
+    svg.appendChild(layers[name]);
+  });
+
+  // 坐标: 大齿轮中心在左边，小齿轮在右边
+  const o2x = -p.a / 2; // 大齿轮（低速输出）中心
+  const o2y = 0;
+  const o1x = p.a / 2;  // 小齿轮（高速输入）中心
+  const o1y = 0;
+  const ox = 0;
+
+  const halfSpan = p.bearingSpan / 2;
+  const bottom = -p.baseH;
+  const top = Math.max(p.da2, p.da1) / 2 + 50;
+  const totalW = p.bearingSpan + 160;
+  const halfW = totalW / 2;
+
+  // ── CENTER LINES ──
+  const addCL = (x1,y1,x2,y2) => {
+    layers.center.appendChild(mk('line', { x1, y1, x2, y2, stroke:'#f44', 'stroke-width':'0.4', 'stroke-dasharray':'10,5,2,5' }));
+  };
+  addCL(o2x - halfSpan - 80, o2y, o2x + halfSpan + 80, o2y);
+  addCL(o1x - halfSpan - 60, o1y, o1x + halfSpan + 60, o1y);
+  // 啮合节线
+  addCL(o2x - p.b/2 - 10, 0, o2x + p.b/2 + 10, 0);
+
+  // ── HOUSING ──
+  const addRect = (g,x,y,w,h,fill,stroke,sw) => {
+    g.appendChild(mk('rect', { x, y, width:w, height:h, fill:fill||'none', stroke:stroke||'#222', 'stroke-width':sw||'1.2' }));
+  };
+  const addLine = (g,x1,y1,x2,y2,s,sw) => {
+    g.appendChild(mk('line', { x1, y1, x2, y2, stroke:s||'#222', 'stroke-width':sw||'1' }));
+  };
+
+  const h = layers.housing;
+  // 底板
+  addRect(h, -halfW, bottom - p.floor, totalW, p.floor, '#e8e8e8', '#222', 1.5);
+  // 箱座
+  addRect(h, -halfW + 25, bottom, totalW - 50, -bottom + 2, '#f5f5f5', '#222', 1.5);
+  // 箱座法兰
+  addRect(h, -halfW + 15, bottom, 10, -bottom + 2, '#ddd', '#222', 1.2);
+  addRect(h, halfW - 25, bottom, 10, -bottom + 2, '#ddd', '#222', 1.2);
+  // 箱盖
+  addRect(h, -halfW + 25, 2, totalW - 50, top - 2, '#fafafa', '#222', 1.5);
+  addRect(h, -halfW + 15, 2, 10, top - 2, '#eee', '#222', 1.2);
+  addRect(h, halfW - 25, 2, 10, top - 2, '#eee', '#222', 1.2);
+
+  // 剖切线填充
+  const hatchRects = [
+    [-halfW + 25, bottom, totalW - 50, -bottom + 2],
+    [-halfW + 25, 2, totalW - 50, top - 2],
+    [-halfW, bottom - p.floor, totalW, p.floor],
+  ];
+  hatchRects.forEach(([rx, ry, rw, rh]) => {
+    layers.hatch.appendChild(mk('rect', { x:rx, y:ry, width:rw, height:rh, fill:'url(#hatch)', stroke:'none' }));
+  });
+
+  // ── GEARS ──
+  const g = layers.gear;
+  // 大齿轮
+  g.appendChild(mk('circle', { cx:o2x, cy:o2y, r:p.d2/2, fill:'none', stroke:'#0a0', 'stroke-width':'0.5', 'stroke-dasharray':'8,4' }));
+  g.appendChild(mk('circle', { cx:o2x, cy:o2y, r:p.da2/2, fill:'none', stroke:'#080', 'stroke-width':'1.5' }));
+  addRect(g, o2x - p.b/2, o2y - p.da2/2, p.b, p.da2, 'rgba(0,160,0,0.08)', '#080', 1.5);
+  // 小齿轮
+  g.appendChild(mk('circle', { cx:o1x, cy:o1y, r:p.d1/2, fill:'none', stroke:'#0a0', 'stroke-width':'0.5', 'stroke-dasharray':'8,4' }));
+  g.appendChild(mk('circle', { cx:o1x, cy:o1y, r:p.da1/2, fill:'none', stroke:'#080', 'stroke-width':'1.5' }));
+  addRect(g, o1x - p.b/2, o1y - p.da1/2, p.b, p.da1, 'rgba(0,160,0,0.08)', '#080', 1.5);
+
+  // ── SHAFTS ──
+  const s = layers.shaft;
+  // 高速轴
+  const sr1 = p.ds1 / 2, ext1 = 60;
+  addRect(s, o1x - halfSpan - ext1, o1y - sr1, p.bearingSpan + ext1*2, sr1*2, '#eef', '#039', 1.5);
+  addRect(s, o1x - p.b/2 - 5, o1y - sr1 - 3, p.b + 10, (sr1+3)*2, '#dde', '#039', 1.2);
+  // 低速轴
+  const sr2 = p.ds2 / 2, ext2 = 60;
+  addRect(s, o2x - halfSpan - ext2, o2y - sr2, p.bearingSpan + ext2*2, sr2*2, '#fee', '#930', 1.5);
+  addRect(s, o2x - p.b/2 - 5, o2y - sr2 - 3, p.b + 10, (sr2+3)*2, '#edd', '#930', 1.2);
+
+  // ── BEARINGS ──
+  const br = layers.bearing;
+  // 高速轴轴承
+  const br1r = p.brgD1 / 2;
+  [-1, 1].forEach(sign => {
+    const bx = o1x + sign * halfSpan;
+    addRect(br, bx - p.brgW1/2, o1y - br1r, p.brgW1, br1r*2, '#ffe0f0', '#c06', 1.2);
+    addRect(br, bx - p.brgW1/2, o1y - sr1, p.brgW1, sr1*2, '#fcc', '#c06', 0.8);
+    // 滚子示意
+    for (let i = -2; i <= 2; i++) {
+      br.appendChild(mk('circle', { cx:bx, cy:o1y + i*sr1/3, r:sr1/6, fill:'none', stroke:'#c06', 'stroke-width':'0.4' }));
+    }
+  });
+  // 低速轴轴承
+  const br2r = p.brgD2 / 2;
+  [-1, 1].forEach(sign => {
+    const bx = o2x + sign * halfSpan;
+    addRect(br, bx - p.brgW2/2, o2y - br2r, p.brgW2, br2r*2, '#ffe0f0', '#c06', 1.2);
+    addRect(br, bx - p.brgW2/2, o2y - sr2, p.brgW2, sr2*2, '#fcc', '#c06', 0.8);
+    for (let i = -3; i <= 3; i++) {
+      br.appendChild(mk('circle', { cx:bx, cy:o2y + i*sr2/3, r:sr2/8, fill:'none', stroke:'#c06', 'stroke-width':'0.4' }));
+    }
+  });
+
+  // ── SEALS ──
+  const sealW = 10;
+  [-1, 1].forEach(sign => {
+    const sx1 = o1x + sign * (halfSpan + ext1/2);
+    addRect(layers.seal, sx1 - sealW/2, o1y - sr1 - 2, sealW, (sr1+2)*2, '#ddd', '#555', 1);
+    const sx2 = o2x + sign * (halfSpan + ext2/2);
+    addRect(layers.seal, sx2 - sealW/2, o2y - sr2 - 2, sealW, (sr2+2)*2, '#ddd', '#555', 1);
+  });
+
+  // ── BOLTS & PINS ──
+  const boltR = 5;
+  [-0.4, 0.4].forEach(frac => {
+    [-1, 1].forEach(sign => {
+      const bx = ox + frac * (halfSpan + 30);
+      layers.bolt.appendChild(mk('circle', { cx:bx, cy:sign*35, r:boltR, fill:'#fff', stroke:'#06c', 'stroke-width':'1' }));
+      layers.bolt.appendChild(mk('line', { x1:bx, y1:bottom, x2:bx, y2:top+5, stroke:'#06c', 'stroke-width':'0.3', 'stroke-dasharray':'4,4' }));
+    });
+  });
+  // 定位销
+  [-0.25, 0.25].forEach(frac => {
+    const px = ox + frac * (halfSpan + 20);
+    layers.pin.appendChild(mk('circle', { cx:px, cy:28, r:3, fill:'#fff', stroke:'#444', 'stroke-width':'0.8' }));
+  });
+  // 上下箱连接螺栓
+  [-0.4, 0.4].forEach(frac => {
+    const bx = ox + frac * (halfSpan + 30);
+    layers.bolt.appendChild(mk('circle', { cx:bx, cy:2, r:boltR-1, fill:'#fff', stroke:'#06c', 'stroke-width':'0.6' }));
+  });
+
+  // ── OIL INDICATOR ──
+  const oilX = o1x + halfSpan + 35;
+  const oilY = -30;
+  addRect(layers.oil, oilX - 8, oilY - 8, 16, 16, '#fff', '#444', 1);
+  layers.oil.appendChild(mk('circle', { cx:oilX, cy:oilY, r:5, fill:'none', stroke:'#444', 'stroke-width':'0.8' }));
+  layers.text.appendChild(mk('text', { x:oilX-14, y:oilY-14, fill:'#444', 'font-size':'8', 'font-family':'sans-serif' }));
+  layers.text.lastChild.textContent = '油标';
+
+  // ── VENT ──
+  const ventX = ox, ventY = top;
+  addRect(layers.vent, ventX-5, ventY, 10, 18, '#fff', '#444', 1);
+  layers.vent.appendChild(mk('circle', { cx:ventX, cy:ventY+21, r:6, fill:'#fff', stroke:'#444', 'stroke-width':'1' }));
+  layers.text.appendChild(mk('text', { x:ventX-14, y:ventY+36, fill:'#444', 'font-size':'8', 'font-family':'sans-serif' }));
+  layers.text.lastChild.textContent = '通气器';
+
+  // ── DRAIN PLUG ──
+  const drainX = o2x - halfSpan - 35, drainY = bottom;
+  addRect(layers.oil, drainX-6, drainY-12, 12, 12, '#fff', '#444', 1);
+  layers.text.appendChild(mk('text', { x:drainX-24, y:drainY-18, fill:'#444', 'font-size':'8', 'font-family':'sans-serif' }));
+  layers.text.lastChild.textContent = '放油螺塞';
+
+  // ── KEY (键) ──
+  addRect(layers.shaft, o2x - 20, o2y + sr2 - 4, 40, 4, '#ddd', '#930', 0.8);
+  addRect(layers.shaft, o1x - 15, o1y + sr1 - 3, 30, 3, '#ddd', '#039', 0.8);
+
+  // ── DIMENSIONS ──
+  const dim = layers.dim;
+  // 中心距
+  addLine(dim, o2x, 70, o2x, 78, '#c00', 0.5);
+  addLine(dim, o1x, 70, o1x, 78, '#c00', 0.5);
+  addLine(dim, o2x, 74, o1x, 74, '#c00', 0.5);
+  dim.appendChild(mk('text', { x:ox-15, y:70, fill:'#c00', 'font-size':'9', 'font-family':'sans-serif' }));
+  dim.lastChild.textContent = `a=${p.a.toFixed(0)}`;
+  // 总高
+  const dimRX = halfSpan + 65;
+  addLine(dim, dimRX-5, bottom-p.floor, dimRX+5, bottom-p.floor, '#c00', 0.4);
+  addLine(dim, dimRX-5, top+22, dimRX+5, top+22, '#c00', 0.4);
+  addLine(dim, dimRX, top+22, dimRX, bottom-p.floor, '#c00', 0.4);
+  dim.appendChild(mk('text', { x:dimRX-30, y:(top+bottom-p.floor)/2, fill:'#c00', 'font-size':'8', 'font-family':'sans-serif', transform:`rotate(-90,${dimRX-30},${(top+bottom-p.floor)/2})` }));
+  dim.lastChild.textContent = `${(top-bottom+p.floor).toFixed(0)}`;
+  // 总宽
+  const dimBY = bottom - p.floor - 16;
+  addLine(dim, -halfW, dimBY-2, -halfW, dimBY-8, '#c00', 0.4);
+  addLine(dim, halfW, dimBY-2, halfW, dimBY-8, '#c00', 0.4);
+  addLine(dim, -halfW, dimBY-5, halfW, dimBY-5, '#c00', 0.4);
+  dim.appendChild(mk('text', { x:-20, y:dimBY-10, fill:'#c00', 'font-size':'8', 'font-family':'sans-serif' }));
+  dim.lastChild.textContent = `${totalW.toFixed(0)}`;
+
+  // ── PART BALLOONS ──
+  const balloon = (g, x, y, n) => {
+    g.appendChild(mk('circle', { cx:x, cy:y, r:8, fill:'#fff', stroke:'#222', 'stroke-width':'0.7' }));
+    g.appendChild(mk('text', { x:x-3, y:y+3, fill:'#222', 'font-size':'7', 'font-family':'sans-serif' }));
+    g.lastChild.textContent = n;
+  };
+  balloon(dim, o2x + halfSpan, -50, '4');
+  balloon(dim, o1x + halfSpan, -50, '3');
+  balloon(dim, ox, top + 20, '2');
+  balloon(dim, ox, bottom - p.floor - 5, '1');
+
+  // ── TITLE BLOCK ──
+  const tx = halfW + 20, ty = bottom - p.floor - 180;
+  const tw = 180, th = 50;
+  const title = layers.title;
+  addRect(title, tx, ty, tw, th, '#fff', '#222', 1.2);
+  [12,62,72,82,92,117,142].forEach(lx => addLine(title, tx+lx, ty, tx+lx, ty+th, '#222', 0.4));
+  [7,14,21,28,35,42].forEach(ly => addLine(title, tx, ty+ly, tx+tw, ty+ly, '#222', 0.4));
+  title.appendChild(mk('text', { x:tx+4, y:ty+40, fill:'#222', 'font-size':'8', 'font-family':'sans-serif', 'font-weight':'bold' }));
+  title.lastChild.textContent = '减速器';
+  title.appendChild(mk('text', { x:tx+4, y:ty+33, fill:'#222', 'font-size':'8', 'font-family':'sans-serif' }));
+  title.lastChild.textContent = '装配图';
+  title.appendChild(mk('text', { x:tx+65, y:ty+40, fill:'#222', 'font-size':'8', 'font-family':'sans-serif' }));
+  title.lastChild.textContent = '比例 1:2';
+  title.appendChild(mk('text', { x:tx+85, y:ty+40, fill:'#222', 'font-size':'8', 'font-family':'sans-serif' }));
+  title.lastChild.textContent = '图号 001';
+
+  // ── BOM (明细栏) ──
+  const bomTop = ty + th;
+  const bomRows = [
+    ['8','通气器','1','Q235A'],
+    ['7','放油螺塞','1','Q235A'],
+    ['6','油标','1',''],
+    ['5',`轴承 ${Math.round(p.brgD1)}/${Math.round(p.brgD2)}`,'4','GB/T297'],
+    ['4','大齿轮','1','45#'],
+    ['3','小齿轮（轴齿轮）','1','40Cr'],
+    ['2','箱盖','1','HT200'],
+    ['1','箱座','1','HT200'],
+  ];
+  const bomH = 7, bomW = tw;
+  const bomHeight = bomRows.length * bomH;
+  addRect(title, tx, bomTop, bomW, bomHeight, '#fff', '#222', 1);
+  [10,40,110,130,155].forEach(lx => addLine(title, tx+lx, bomTop, tx+lx, bomTop+bomHeight, '#222', 0.3));
+  // header
+  addLine(title, tx, bomTop+bomHeight, tx+bomW, bomTop+bomHeight, '#222', 0.6);
+  title.appendChild(mk('text', { x:tx+2, y:bomTop+bomHeight-2, fill:'#222', 'font-size':'6', 'font-family':'sans-serif' }));
+  title.lastChild.textContent = '序号';
+  title.appendChild(mk('text', { x:tx+12, y:bomTop+bomHeight-2, fill:'#222', 'font-size':'6', 'font-family':'sans-serif' }));
+  title.lastChild.textContent = '名称';
+  title.appendChild(mk('text', { x:tx+112, y:bomTop+bomHeight-2, fill:'#222', 'font-size':'6', 'font-family':'sans-serif' }));
+  title.lastChild.textContent = '数量';
+  title.appendChild(mk('text', { x:tx+132, y:bomTop+bomHeight-2, fill:'#222', 'font-size':'6', 'font-family':'sans-serif' }));
+  title.lastChild.textContent = '材料/标准';
+
+  bomRows.forEach((row, i) => {
+    const ry = bomTop + i * bomH;
+    addLine(title, tx, ry, tx+bomW, ry, '#222', 0.25);
+    title.appendChild(mk('text', { x:tx+2, y:ry+bomH-1, fill:'#222', 'font-size':'5.5', 'font-family':'sans-serif' }));
+    title.lastChild.textContent = row[0];
+    title.appendChild(mk('text', { x:tx+12, y:ry+bomH-1, fill:'#222', 'font-size':'5.5', 'font-family':'sans-serif' }));
+    title.lastChild.textContent = row[1];
+    title.appendChild(mk('text', { x:tx+112, y:ry+bomH-1, fill:'#222', 'font-size':'5.5', 'font-family':'sans-serif' }));
+    title.lastChild.textContent = row[2];
+    title.appendChild(mk('text', { x:tx+132, y:ry+bomH-1, fill:'#222', 'font-size':'5.5', 'font-family':'sans-serif' }));
+    title.lastChild.textContent = row[3];
+  });
+
+  // ── TECH NOTES ──
+  const techY = ty + 40;
+  const techX = -halfW;
+  [
+    '技术要求：',
+    '1. 齿轮精度等级 8-7-7 GB/T10095',
+    '2. 装配后接触斑点：沿齿高≥40%，沿齿长≥50%',
+    '3. 箱体做煤油渗漏试验，不得渗漏',
+    '4. 轴承填入钙基润滑脂，占空腔1/3~1/2',
+    '5. 所有未注铸造圆角 R3~R5',
+  ].forEach((line, i) => {
+    layers.text.appendChild(mk('text', { x:techX, y:techY + i*14, fill:'#444', 'font-size':'8', 'font-family':'sans-serif' }));
+    layers.text.lastChild.textContent = line;
+  });
+
+  // 更新 viewBox
+  const minX = -halfW - 30;
+  const maxX = tx + tw + 30;
+  const minY = bottom - p.floor - 140;
+  const maxY = top + 60;
+  svg.setAttribute('viewBox', `${minX} ${minY} ${maxX-minX} ${maxY-minY+50}`);
+}
+
+// ═══════════════════════════════════════════
+//  DXF 生成
+// ═══════════════════════════════════════════
+function generateDXF() {
+  const p = getParams();
+  const lines = [];
+
+  // Helper
+  const emit = s => lines.push(s);
+  let handle = 1;
+  const h = () => handle++;
+
+  // Basic DXF structures
+  const startEnt = (type) => { emit('  0'); emit(`  ${type}`); };
+  const gc = (code, val) => { emit(`  ${code}`); emit(`  ${typeof val === 'number' ? val.toFixed(4) : val}`); };
+  const entLine = (x1,y1,x2,y2,layer) => {
+    startEnt('LINE'); gc(8,layer); gc(10,x1); gc(20,y1); gc(30,0); gc(11,x2); gc(21,y2); gc(31,0); gc(5,h());
+  };
+  const entCircle = (cx,cy,r,layer) => {
+    startEnt('CIRCLE'); gc(8,layer); gc(10,cx); gc(20,cy); gc(30,0); gc(40,r); gc(5,h());
+  };
+  const entText = (x,y,ht,str,layer) => {
+    startEnt('TEXT'); gc(8,layer); gc(10,x); gc(20,y); gc(30,0); gc(40,ht); gc(1,str); gc(5,h());
+  };
+  const entRect = (x1,y1,x2,y2,layer) => {
+    entLine(x1,y1,x2,y1,layer); entLine(x2,y1,x2,y2,layer);
+    entLine(x2,y2,x1,y2,layer); entLine(x1,y2,x1,y1,layer);
+  };
+  const entCL = (x1,y1,x2,y2) => { entLine(x1,y1,x2,y2,'CENTER'); };
+
+  // Coordinates (same as SVG)
+  const o2x = -p.a / 2, o2y = 0;
+  const o1x = p.a / 2, o1y = 0;
+  const ox = 0;
+  const halfSpan = p.bearingSpan / 2;
+  const bottom = -p.baseH;
+  const top = Math.max(p.da2, p.da1) / 2 + 50;
+  const totalW = p.bearingSpan + 160;
+  const halfW = totalW / 2;
+  const sr1 = p.ds1 / 2, sr2 = p.ds2 / 2;
+  const ext1 = 60, ext2 = 60;
+
+  // ═══ HEADER ═══
+  emit('  0'); emit('SECTION'); emit('  2'); emit('HEADER');
+  emit('  9'); emit('$ACADVER'); emit('  1'); emit('AC1009');
+  emit('  0'); emit('ENDSEC');
+
+  // ═══ TABLES ═══
+  emit('  0'); emit('SECTION'); emit('  2'); emit('TABLES');
+
+  // LTYPE
+  emit('  0'); emit('TABLE'); emit('  2'); emit('LTYPE'); emit(' 70'); emit('  1');
+  emit('  0'); emit('LTYPE'); emit('  2'); emit('CONTINUOUS'); emit(' 70'); emit('  0');
+  emit('  3'); emit('Solid line'); emit(' 72'); emit(' 65'); emit(' 73'); emit('  0'); emit(' 40'); emit(' 0.0');
+  emit('  0'); emit('ENDTAB');
+
+  // LAYER
+  const layerDefs = [
+    ['HOUSING',7,'CONTINUOUS'],['CENTER',1,'CONTINUOUS'],['GEAR',3,'CONTINUOUS'],
+    ['SHAFT',4,'CONTINUOUS'],['BEARING',6,'CONTINUOUS'],['BOLT',5,'CONTINUOUS'],
+    ['PIN',5,'CONTINUOUS'],['SEAL',8,'CONTINUOUS'],['OIL',7,'CONTINUOUS'],
+    ['VENT',7,'CONTINUOUS'],['HATCH',9,'CONTINUOUS'],['DIM',2,'CONTINUOUS'],
+    ['TEXT',7,'CONTINUOUS'],['TITLE',7,'CONTINUOUS'],
+  ];
+  emit('  0'); emit('TABLE'); emit('  2'); emit('LAYER'); emit(' 70'); emit(`  ${layerDefs.length}`);
+  layerDefs.forEach(([name,color,lt]) => {
+    emit('  0'); emit('LAYER'); emit('  2'); emit(name); emit(' 70'); emit('  0');
+    emit(' 62'); emit(`  ${color}`); emit('  6'); emit(lt);
+  });
+  emit('  0'); emit('ENDTAB');
+
+  // STYLE
+  emit('  0'); emit('TABLE'); emit('  2'); emit('STYLE'); emit(' 70'); emit('  1');
+  emit('  0'); emit('STYLE'); emit('  2'); emit('STANDARD'); emit(' 70'); emit('  0');
+  emit(' 40'); emit(' 0.0'); emit(' 41'); emit(' 1.0'); emit(' 50'); emit(' 0.0');
+  emit('  0'); emit('ENDTAB');
+
+  // VPORT
+  emit('  0'); emit('TABLE'); emit('  2'); emit('VPORT'); emit(' 70'); emit('  0');
+  emit('  0'); emit('ENDTAB');
+
+  emit('  0'); emit('ENDSEC');
+
+  // ═══ BLOCKS ═══
+  emit('  0'); emit('SECTION'); emit('  2'); emit('BLOCKS');
+  emit('  0'); emit('ENDSEC');
+
+  // ═══ ENTITIES ═══
+  emit('  0'); emit('SECTION'); emit('  2'); emit('ENTITIES');
+
+  // Housing
+  entRect(-halfW+25,bottom,halfW-25,-bottom+2,'HOUSING');
+  entRect(-halfW+15,bottom,-halfW+25,2,'HOUSING');
+  entRect(halfW-25,bottom,halfW-15,2,'HOUSING');
+  entRect(-halfW,bottom-p.floor,halfW,bottom,'HOUSING');
+  entRect(-halfW+25,2,halfW-25,top,'HOUSING');
+
+  // Center lines
+  entCL(o2x-halfSpan-80,o2y,o2x+halfSpan+80,o2y);
+  entCL(o1x-halfSpan-60,o1y,o1x+halfSpan+60,o1y);
+
+  // Gears
+  entCircle(o2x,o2y,p.d2/2,'CENTER');
+  entCircle(o2x,o2y,p.da2/2,'GEAR');
+  entRect(o2x-p.b/2,o2y-p.da2/2,o2x+p.b/2,o2y+p.da2/2,'GEAR');
+  entCircle(o1x,o1y,p.d1/2,'CENTER');
+  entCircle(o1x,o1y,p.da1/2,'GEAR');
+  entRect(o1x-p.b/2,o1y-p.da1/2,o1x+p.b/2,o1y+p.da1/2,'GEAR');
+
+  // Shafts
+  entRect(o1x-halfSpan-ext1,o1y-sr1,o1x+halfSpan+ext1,o1y+sr1,'SHAFT');
+  entRect(o1x-p.b/2-5,o1y-sr1-3,o1x+p.b/2+5,o1y+sr1+3,'SHAFT');
+  entRect(o2x-halfSpan-ext2,o2y-sr2,o2x+halfSpan+ext2,o2y+sr2,'SHAFT');
+  entRect(o2x-p.b/2-5,o2y-sr2-3,o2x+p.b/2+5,o2y+sr2+3,'SHAFT');
+
+  // Bearings
+  const br1r=p.brgD1/2, br2r=p.brgD2/2;
+  [-1,1].forEach(s=>{
+    const bx=o1x+s*halfSpan;
+    entRect(bx-p.brgW1/2,o1y-br1r,bx+p.brgW1/2,o1y+br1r,'BEARING');
+    entRect(bx-p.brgW1/2,o1y-sr1,bx+p.brgW1/2,o1y+sr1,'BEARING');
+    const bx2=o2x+s*halfSpan;
+    entRect(bx2-p.brgW2/2,o2y-br2r,bx2+p.brgW2/2,o2y+br2r,'BEARING');
+    entRect(bx2-p.brgW2/2,o2y-sr2,bx2+p.brgW2/2,o2y+sr2,'BEARING');
+  });
+
+  // Seals
+  const sealW=10;
+  [-1,1].forEach(s=>{
+    const sx1=o1x+s*(halfSpan+ext1/2), sx2=o2x+s*(halfSpan+ext2/2);
+    entRect(sx1-sealW/2,o1y-sr1-2,sx1+sealW/2,o1y+sr1+2,'SEAL');
+    entRect(sx2-sealW/2,o2y-sr2-2,sx2+sealW/2,o2y+sr2+2,'SEAL');
+  });
+
+  // Bolts
+  [-0.4,0.4].forEach(frac=>{
+    [-1,1].forEach(sign=>{
+      const bx=ox+frac*(halfSpan+30);
+      entCircle(bx,sign*35,5,'BOLT');
+      entCircle(bx,2,4,'BOLT');
+    });
+  });
+
+  // Pins
+  [-0.25,0.25].forEach(frac=>{
+    entCircle(ox+frac*(halfSpan+20),28,3,'PIN');
+  });
+
+  // Oil indicator
+  entRect(o1x+halfSpan+35-8,-30-8,o1x+halfSpan+35+8,-30+8,'OIL');
+  entCircle(o1x+halfSpan+35,-30,5,'OIL');
+  entText(o1x+halfSpan+35-14,-30-14,3.5,'油标','TEXT');
+
+  // Vent
+  entRect(ox-5,top,ox+5,top+18,'VENT');
+  entCircle(ox,top+21,6,'VENT');
+  entText(ox-14,top+36,3.5,'通气器','TEXT');
+
+  // Drain plug
+  const drainX=o2x-halfSpan-35;
+  entRect(drainX-6,bottom-12,drainX+6,bottom,'OIL');
+  entText(drainX-24,bottom-18,3.5,'放油螺塞','TEXT');
+
+  // Dimensions
+  entLine(o2x,70,o2x,78,'DIM'); entLine(o1x,70,o1x,78,'DIM'); entLine(o2x,74,o1x,74,'DIM');
+  entText(ox-15,70,3.5,`a=${p.a.toFixed(0)}`,'DIM');
+  const dimRX=halfSpan+65;
+  entLine(dimRX-5,bottom-p.floor,dimRX+5,bottom-p.floor,'DIM');
+  entLine(dimRX-5,top+22,dimRX+5,top+22,'DIM');
+  entLine(dimRX,top+22,dimRX,bottom-p.floor,'DIM');
+  entText(dimRX-30,(top+bottom-p.floor)/2,3,`${(top-bottom+p.floor).toFixed(0)}`,'DIM');
+
+  // Title block
+  const tx=halfW+20, ty=bottom-p.floor-180, tw=180, th=50;
+  entRect(tx,ty,tx+tw,ty+th,'TITLE');
+  [12,62,72,82,92,117,142].forEach(lx=>entLine(tx+lx,ty,tx+lx,ty+th,'TITLE'));
+  [7,14,21,28,35,42].forEach(ly=>entLine(tx,ty+ly,tx+tw,ty+ly,'TITLE'));
+  entText(tx+4,ty+40,3,'减速器','TEXT');
+  entText(tx+4,ty+33,3,'装配图','TEXT');
+  entText(tx+65,ty+40,3,'比例 1:2','TEXT');
+  entText(tx+85,ty+40,3,'图号 001','TEXT');
+
+  // BOM
+  const bomRows=[['8','通气器','1','Q235A'],['7','放油螺塞','1','Q235A'],['6','油标','1',''],['5',`轴承 ${Math.round(p.brgD1)}/${Math.round(p.brgD2)}`,'4','GB/T297'],['4','大齿轮','1','45#'],['3','小齿轮（轴齿轮）','1','40Cr'],['2','箱盖','1','HT200'],['1','箱座','1','HT200']];
+  const bomH=7, bomTop=ty+th, bomHeight=bomRows.length*bomH;
+  entRect(tx,bomTop,tx+tw,bomTop+bomHeight,'TITLE');
+  [10,40,110,130,155].forEach(lx=>entLine(tx+lx,bomTop,tx+lx,bomTop+bomHeight,'TITLE'));
+  entText(tx+2,bomTop+bomHeight-2,2.5,'序号','TEXT');
+  entText(tx+12,bomTop+bomHeight-2,2.5,'名称','TEXT');
+  entText(tx+112,bomTop+bomHeight-2,2.5,'数量','TEXT');
+  entText(tx+132,bomTop+bomHeight-2,2.5,'材料/标准','TEXT');
+  bomRows.forEach((row,i)=>{
+    const ry=bomTop+i*bomH;
+    entLine(tx,ry,tx+tw,ry,'TITLE');
+    entText(tx+2,ry+bomH-1,2.2,row[0],'TEXT');
+    entText(tx+12,ry+bomH-1,2.2,row[1],'TEXT');
+    entText(tx+112,ry+bomH-1,2.2,row[2],'TEXT');
+    entText(tx+132,ry+bomH-1,2.2,row[3],'TEXT');
+  });
+
+  // Tech notes
+  const techY=ty+40, techX=-halfW;
+  ['技术要求：','1. 齿轮精度等级 8-7-7 GB/T10095','2. 装配后接触斑点：沿齿高>=40%，沿齿长>=50%','3. 箱体做煤油渗漏试验','4. 轴承填入钙基润滑脂','5. 所有未注铸造圆角 R3~R5'].forEach((line,i)=>{
+    entText(techX,techY+i*5,3.5,line,'TEXT');
+  });
+
+  emit('  0'); emit('ENDSEC');
+  emit('  0'); emit('EOF');
+
+  return lines.join('\n');
+}
+
+function downloadDXF() {
+  const dxfContent = generateDXF();
+  const blob = new Blob([dxfContent], {type:'application/dxf'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '减速器装配图.dxf';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function resetAndRedraw() {
+  draw();
+}
+
+// ═══════════════════════════════════════════
+//  初始化
+// ═══════════════════════════════════════════
+draw();
+</script>
+</body>
+</html>

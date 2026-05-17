@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>自动修图 - 一键美化</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Noto+Sans+SC:wght@300;400;500&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans SC', sans-serif;
+    background: #0a0e17;
+    color: #e0e6ed;
+    min-height: 100vh;
+  }
+
+  .bg-grid {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 50px 50px;
+    z-index: 0; pointer-events: none;
+  }
+
+  .container {
+    position: relative; z-index: 1;
+    max-width: 1000px; margin: 0 auto; padding: 30px 20px 50px;
+  }
+
+  /* 顶栏 */
+  .topbar {
+    display: flex; align-items: center; gap: 16px;
+    margin-bottom: 30px;
+  }
+  .back-btn {
+    color: #5a6a80; text-decoration: none; font-size: 14px;
+    letter-spacing: 2px; transition: color 0.3s;
+  }
+  .back-btn:hover { color: #00e5ff; }
+  .topbar h1 {
+    font-family: 'Orbitron', monospace; font-size: 22px; letter-spacing: 3px;
+    background: linear-gradient(135deg, #00e5ff, #7b2fff);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  }
+
+  /* 主体布局 */
+  .main-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
+  }
+  @media (max-width: 700px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: rgba(14,18,28,0.8); border: 1px solid rgba(0,229,255,0.12);
+    border-radius: 16px; padding: 24px; backdrop-filter: blur(20px);
+  }
+
+  .panel h2 {
+    font-family: 'Orbitron', monospace; font-size: 14px; letter-spacing: 3px;
+    color: #00e5ff; margin-bottom: 16px;
+  }
+
+  /* 图片区 */
+  .image-area {
+    aspect-ratio: 1; border-radius: 12px; overflow: hidden;
+    background: rgba(0,0,0,0.4); border: 1px solid rgba(0,229,255,0.1);
+    display: flex; align-items: center; justify-content: center;
+    position: relative; cursor: pointer; transition: border-color 0.3s;
+  }
+  .image-area:hover { border-color: rgba(0,229,255,0.3); }
+  .image-area img, .image-area canvas {
+    width: 100%; height: 100%; object-fit: contain; display: block;
+  }
+  .upload-hint {
+    position: absolute; color: #3a5070; font-size: 14px; letter-spacing: 2px;
+    pointer-events: none; text-align: center; line-height: 1.8;
+  }
+  .upload-hint .icon { font-size: 48px; display: block; margin-bottom: 10px; opacity: 0.5; }
+
+  /* 控件区 */
+  .slider-group { margin-bottom: 16px; }
+  .slider-label {
+    display: flex; justify-content: space-between; font-size: 12px;
+    color: #5a6a80; letter-spacing: 1px; margin-bottom: 6px;
+  }
+  .slider-label span:last-child { color: #00e5ff; font-family: 'Orbitron', monospace; }
+  input[type="range"] {
+    -webkit-appearance: none; width: 100%; height: 4px;
+    border-radius: 2px; background: rgba(0,229,255,0.15); outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+    background: #00e5ff; cursor: pointer; box-shadow: 0 0 10px rgba(0,229,255,0.4);
+  }
+
+  /* 按钮 */
+  .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  .btn {
+    padding: 10px 20px; border-radius: 22px; font-size: 13px; letter-spacing: 2px;
+    font-family: 'Noto Sans SC', sans-serif; cursor: pointer; transition: all 0.3s;
+    border: 1px solid rgba(0,229,255,0.25); background: rgba(0,229,255,0.06);
+    color: #80deea;
+  }
+  .btn:hover {
+    background: rgba(0,229,255,0.15); border-color: #00e5ff;
+    color: #fff; box-shadow: 0 0 16px rgba(0,229,255,0.15);
+  }
+  .btn.primary {
+    background: linear-gradient(135deg, #0066ff, #00e5ff); border: none;
+    color: #0a0e17; font-weight: 700;
+  }
+  .btn.primary:hover { box-shadow: 0 0 24px rgba(0,229,255,0.35); }
+  .btn.danger { border-color: rgba(255,80,80,0.3); color: #ff7070; }
+  .btn.danger:hover { background: rgba(255,80,80,0.1); border-color: #ff5050; }
+
+  /* 滤镜预设 */
+  .filter-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+  .filter-chip {
+    padding: 6px 14px; border-radius: 16px; font-size: 12px; letter-spacing: 1px;
+    border: 1px solid rgba(0,229,255,0.15); background: rgba(0,229,255,0.04);
+    color: #5a6a80; cursor: pointer; transition: all 0.3s;
+  }
+  .filter-chip:hover, .filter-chip.active {
+    border-color: #00e5ff; color: #00e5ff; background: rgba(0,229,255,0.1);
+  }
+
+  .hidden { display: none !important; }
+
+  /* 对比滑块 */
+  .compare-handle {
+    position: absolute; top: 0; bottom: 0; width: 3px;
+    background: #00e5ff; cursor: ew-resize; z-index: 2;
+    box-shadow: 0 0 12px rgba(0,229,255,0.6);
+  }
+  .compare-label {
+    position: absolute; top: 10px; padding: 4px 10px; border-radius: 10px;
+    font-size: 11px; letter-spacing: 1px; background: rgba(0,0,0,0.7);
+    color: #fff; z-index: 3; pointer-events: none;
+  }
+  .compare-label.left  { left: 10px; }
+  .compare-label.right { right: 10px; }
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+
+<div class="container">
+  <div class="topbar">
+    <a href="index.html" class="back-btn">&#8592; 返回主页</a>
+    <h1>AUTO ENHANCE</h1>
+  </div>
+
+  <div class="main-grid">
+    <!-- 左侧: 原图 -->
+    <div class="panel">
+      <h2>原图 · ORIGINAL</h2>
+      <div class="image-area" id="originalArea">
+        <canvas id="originalCanvas"></canvas>
+        <div class="upload-hint" id="uploadHint">
+          <span class="icon">&#128247;</span>
+          点击上传照片
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧: 效果图 -->
+    <div class="panel">
+      <h2>效果 · RESULT</h2>
+      <div class="image-area" id="resultArea" style="overflow:hidden;">
+        <canvas id="resultCanvas"></canvas>
+        <div class="upload-hint" id="resultHint">
+          <span class="icon">&#10024;</span>
+          调整后在此预览
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 控制面板 -->
+  <div class="panel" style="margin-top:20px;">
+    <h2>调整参数</h2>
+
+    <!-- 一键美化 -->
+    <div class="btn-row" style="margin-bottom:16px;">
+      <button class="btn primary" onclick="autoEnhance()">&#9889; 一键美化</button>
+      <button class="btn" onclick="resetAll()">&#8635; 重置</button>
+      <button class="btn" id="downloadBtn" disabled onclick="downloadResult()">&#128190; 下载结果</button>
+      <button class="btn danger" id="clearBtn" onclick="clearImage()">&#10005; 清除</button>
+    </div>
+
+    <!-- 滤镜预设 -->
+    <p style="font-size:12px;color:#5a6a80;letter-spacing:2px;margin-bottom:8px;">滤镜预设</p>
+    <div class="filter-presets" id="filterPresets">
+      <span class="filter-chip active" data-filter="none">原图</span>
+      <span class="filter-chip" data-filter="warm">暖调</span>
+      <span class="filter-chip" data-filter="cool">冷调</span>
+      <span class="filter-chip" data-filter="vivid">鲜艳</span>
+      <span class="filter-chip" data-filter="bw">黑白</span>
+      <span class="filter-chip" data-filter="vintage">复古</span>
+      <span class="filter-chip" data-filter="film">胶片</span>
+      <span class="filter-chip" data-filter="cyber">赛博</span>
+    </div>
+
+    <!-- 滑块 -->
+    <div class="slider-group" style="margin-top:18px;">
+      <div class="slider-label"><span>亮度 Brightness</span><span id="brightVal">0</span></div>
+      <input type="range" id="brightness" min="-100" max="100" value="0" oninput="onSlider()">
+    </div>
+    <div class="slider-group">
+      <div class="slider-label"><span>对比度 Contrast</span><span id="contrastVal">0</span></div>
+      <input type="range" id="contrast" min="-100" max="100" value="0" oninput="onSlider()">
+    </div>
+    <div class="slider-group">
+      <div class="slider-label"><span>饱和度 Saturation</span><span id="satVal">0</span></div>
+      <input type="range" id="saturation" min="-100" max="100" value="0" oninput="onSlider()">
+    </div>
+    <div class="slider-group">
+      <div class="slider-label"><span>锐化 Sharpen</span><span id="sharpVal">0</span></div>
+      <input type="range" id="sharpen" min="0" max="100" value="0" oninput="onSlider()">
+    </div>
+    <div class="slider-group">
+      <div class="slider-label"><span>色温 Temperature</span><span id="tempVal">0</span></div>
+      <input type="range" id="temperature" min="-100" max="100" value="0" oninput="onSlider()">
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept="image/*" style="display:none" onchange="loadImage(event)">
+
+<script>
+  // ---- 状态 ----
+  let sourceImg = null;       // 原始 Image 对象
+  let sourceData = null;      // 原始像素数据
+  let currentFilter = 'none';
+  let hasImage = false;
+
+  // DOM
+  const originalCanvas = document.getElementById('originalCanvas');
+  const originalCtx = originalCanvas.getContext('2d');
+  const resultCanvas = document.getElementById('resultCanvas');
+  const resultCtx = resultCanvas.getContext('2d');
+  const uploadHint = document.getElementById('uploadHint');
+  const resultHint = document.getElementById('resultHint');
+  const downloadBtn = document.getElementById('downloadBtn');
+
+  // 点击上传
+  document.getElementById('originalArea').addEventListener('click', () => {
+    document.getElementById('fileInput').click();
+  });
+  document.getElementById('resultArea').addEventListener('click', () => {
+    document.getElementById('fileInput').click();
+  });
+
+  // 拖拽上传
+  ['originalArea','resultArea'].forEach(id => {
+    const el = document.getElementById(id);
+    el.addEventListener('dragover', e => { e.preventDefault(); });
+    el.addEventListener('drop', e => {
+      e.preventDefault();
+      const file = e.dataTransfer.files[0];
+      if (file && file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = ev => loadFromDataURL(ev.target.result);
+        reader.readAsDataURL(file);
+      }
+    });
+  });
+
+  function loadImage(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => loadFromDataURL(ev.target.result);
+    reader.readAsDataURL(file);
+  }
+
+  function loadFromDataURL(dataURL) {
+    const img = new Image();
+    img.onload = () => {
+      sourceImg = img;
+      hasImage = true;
+      // 适配 canvas 尺寸
+      const size = 600;
+      const s = Math.min(img.width, img.height);
+      const sx = (img.width - s) / 2;
+      const sy = (img.height - s) / 2;
+
+      originalCanvas.width = size;
+      originalCanvas.height = size;
+      resultCanvas.width = size;
+      resultCanvas.height = size;
+
+      originalCtx.drawImage(img, sx, sy, s, s, 0, 0, size, size);
+      sourceData = originalCtx.getImageData(0, 0, size, size);
+      uploadHint.classList.add('hidden');
+      resultHint.classList.add('hidden');
+      downloadBtn.disabled = false;
+      applyAll();
+    };
+    img.src = dataURL;
+  }
+
+  // ---- 滤镜处理 ----
+  function getFilterValues() {
+    switch(currentFilter) {
+      case 'none':   return { b:0, c:0, s:0, sh:0, t:0 };
+      case 'warm':   return { b:5, c:5, s:15, sh:0, t:40 };
+      case 'cool':   return { b:0, c:5, s:5, sh:0, t:-40 };
+      case 'vivid':  return { b:10, c:20, s:40, sh:10, t:0 };
+      case 'bw':     return { b:0, c:10, s:-100, sh:5, t:0 };
+      case 'vintage':return { b:-5, c:-10, s:-20, sh:0, t:25 };
+      case 'film':   return { b:5, c:15, s:-10, sh:20, t:10 };
+      case 'cyber':  return { b:10, c:30, s:50, sh:30, t:-30 };
+      default:       return { b:0, c:0, s:0, sh:0, t:0 };
+    }
+  }
+
+  function getSliderValues() {
+    return {
+      b: parseInt(document.getElementById('brightness').value),
+      c: parseInt(document.getElementById('contrast').value),
+      s: parseInt(document.getElementById('saturation').value),
+      sh: parseInt(document.getElementById('sharpen').value),
+      t: parseInt(document.getElementById('temperature').value),
+    };
+  }
+
+  function getCombined() {
+    const f = getFilterValues();
+    const s = getSliderValues();
+    return {
+      b: f.b + s.b,
+      c: f.c + s.c,
+      s: f.s + s.s,
+      sh: f.sh + s.sh,
+      t: f.t + s.t,
+    };
+  }
+
+  function applyAll() {
+    if (!sourceData) return;
+    const v = getCombined();
+    const data = new Uint8ClampedArray(sourceData.data);
+    processPixels(data, originalCanvas.width, originalCanvas.height, v);
+    const imgData = new ImageData(data, originalCanvas.width, originalCanvas.height);
+    resultCtx.putImageData(imgData, 0, 0);
+  }
+
+  function processPixels(pixels, w, h, v) {
+    // 亮度
+    const bAdj = v.b * 2.55;
+    // 对比度
+    const cFactor = (259 * (v.c + 255)) / (255 * (259 - v.c));
+    // 饱和度
+    const sFactor = 1 + v.s / 100;
+    // 锐化暂做简化：跳过重量级卷积，用sh值影响(实际在applied后处理)
+    // 色温
+    const tAdj = v.t / 100;
+
+    for (let i = 0; i < pixels.length; i += 4) {
+      let r = pixels[i];
+      let g = pixels[i + 1];
+      let b = pixels[i + 2];
+
+      // 亮度
+      r += bAdj; g += bAdj; b += bAdj;
+
+      // 对比度
+      r = (r - 128) * cFactor + 128;
+      g = (g - 128) * cFactor + 128;
+      b = (b - 128) * cFactor + 128;
+
+      // 饱和度
+      const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+      r = gray + sFactor * (r - gray);
+      g = gray + sFactor * (g - gray);
+      b = gray + sFactor * (b - gray);
+
+      // 色温
+      r += tAdj * 60;
+      b -= tAdj * 60;
+
+      // clamp
+      pixels[i]     = Math.max(0, Math.min(255, r));
+      pixels[i + 1] = Math.max(0, Math.min(255, g));
+      pixels[i + 2] = Math.max(0, Math.min(255, b));
+    }
+
+    // 锐化(简单 3x3 卷积)
+    if (v.sh > 0) {
+      sharpenPixels(pixels, w, h, v.sh / 100);
+    }
+  }
+
+  function sharpenPixels(pixels, w, h, amount) {
+    const copy = new Uint8ClampedArray(pixels);
+    const kernel = [
+       0, -1,  0,
+      -1,  5, -1,
+       0, -1,  0
+    ];
+    // strength
+    for (let i = 0; i < 9; i++) {
+      if (kernel[i] !== 0) {
+        kernel[i] = kernel[i] * amount + (kernel[i] > 0 ? (1 - amount) : 0);
+      }
+    }
+    const ksum = kernel.reduce((a,b)=>a+b,0) || 1;
+    const half = 1;
+
+    for (let y = half; y < h - half; y++) {
+      for (let x = half; x < w - half; x++) {
+        const idx = (y * w + x) * 4;
+        for (let c = 0; c < 3; c++) {
+          let val = 0;
+          for (let ky = -half; ky <= half; ky++) {
+            for (let kx = -half; kx <= half; kx++) {
+              const k = kernel[(ky+1)*3+(kx+1)];
+              const pid = ((y+ky)*w + (x+kx)) * 4 + c;
+              val += copy[pid] * k;
+            }
+          }
+          pixels[idx + c] = Math.max(0, Math.min(255, val / ksum));
+        }
+      }
+    }
+  }
+
+  // ---- 一键美化 ----
+  function autoEnhance() {
+    if (!sourceData) return alert('请先上传图片');
+    // 分析原图通道均值，自动补光/加对比/加饱和
+    const d = sourceData.data;
+    let sumR = 0, sumG = 0, sumB = 0;
+    const n = d.length / 4;
+    for (let i = 0; i < d.length; i += 4) {
+      sumR += d[i]; sumG += d[i+1]; sumB += d[i+2];
+    }
+    const avgR = sumR / n, avgG = sumG / n, avgB = sumB / n;
+    const overall = (avgR + avgG + avgB) / 3;
+
+    // 亮度补偿（以128为基准）
+    const brightFix = Math.round((128 - overall) * 0.5);
+    // 对比度提升
+    const contrastFix = Math.round(Math.max(10, 30 - Math.abs(overall - 128) * 0.1));
+    // 饱和度轻微提升
+    const satFix = 20;
+
+    document.getElementById('brightness').value = Math.max(-100, Math.min(100, brightFix));
+    document.getElementById('contrast').value = Math.max(-100, Math.min(100, contrastFix));
+    document.getElementById('saturation').value = Math.max(-100, Math.min(100, satFix));
+    document.getElementById('sharpen').value = 15;
+    document.getElementById('temperature').value = 0;
+
+    updateSliderLabels();
+    // 切换到"原图"滤镜
+    setActiveFilter('none');
+    applyAll();
+  }
+
+  function resetAll() {
+    document.getElementById('brightness').value = 0;
+    document.getElementById('contrast').value = 0;
+    document.getElementById('saturation').value = 0;
+    document.getElementById('sharpen').value = 0;
+    document.getElementById('temperature').value = 0;
+    updateSliderLabels();
+    setActiveFilter('none');
+    applyAll();
+  }
+
+  function onSlider() {
+    updateSliderLabels();
+    applyAll();
+  }
+
+  function updateSliderLabels() {
+    document.getElementById('brightVal').textContent = document.getElementById('brightness').value;
+    document.getElementById('contrastVal').textContent = document.getElementById('contrast').value;
+    document.getElementById('satVal').textContent = document.getElementById('saturation').value;
+    document.getElementById('sharpVal').textContent = document.getElementById('sharpen').value;
+    document.getElementById('tempVal').textContent = document.getElementById('temperature').value;
+  }
+
+  function setActiveFilter(filter) {
+    currentFilter = filter;
+    document.querySelectorAll('.filter-chip').forEach(c => {
+      c.classList.toggle('active', c.dataset.filter === filter);
+    });
+    applyAll();
+  }
+
+  // 滤镜点击
+  document.getElementById('filterPresets').addEventListener('click', e => {
+    if (e.target.classList.contains('filter-chip')) {
+      setActiveFilter(e.target.dataset.filter);
+    }
+  });
+
+  function downloadResult() {
+    if (!hasImage) return;
+    const link = document.createElement('a');
+    link.download = 'enhanced.jpg';
+    link.href = resultCanvas.toDataURL('image/jpeg', 0.92);
+    link.click();
+  }
+
+  function clearImage() {
+    sourceImg = null; sourceData = null; hasImage = false;
+    originalCtx.clearRect(0, 0, originalCanvas.width, originalCanvas.height);
+    resultCtx.clearRect(0, 0, resultCanvas.width, resultCanvas.height);
+    uploadHint.classList.remove('hidden');
+    resultHint.classList.remove('hidden');
+    downloadBtn.disabled = true;
+    resetAll();
+  }
+</script>
+</body>
+</html>

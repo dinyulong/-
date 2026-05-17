@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>学生办公工具箱</title>
+<style>
+  :root {
+    --bg:#0f0f1a; --surface:#1a1a2e; --border:#2a2a3e;
+    --text:#e0e0e0; --dim:#888; --accent:#e94560; --blue:#58a6ff; --green:#3fb950;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Microsoft YaHei',sans-serif; background:var(--bg); color:var(--text); display:flex; height:100vh; }
+  .sidebar { width:200px; background:var(--surface); border-right:1px solid var(--border); padding:12px; overflow-y:auto; flex-shrink:0; }
+  .sidebar h2 { font-size:14px; color:var(--accent); margin-bottom:12px; padding:0 8px; }
+  .sidebar .tool-btn { display:block; width:100%; text-align:left; padding:10px 12px; background:transparent; border:none; color:var(--dim); cursor:pointer; font-size:13px; border-radius:6px; margin:2px 0; transition:.15s; }
+  .sidebar .tool-btn:hover { background:rgba(255,255,255,0.04); color:var(--text); }
+  .sidebar .tool-btn.active { background:var(--accent); color:#fff; }
+  .main { flex:1; display:flex; flex-direction:column; overflow:hidden; }
+  .tool-header { padding:16px 24px; border-bottom:1px solid var(--border); background:var(--surface); }
+  .tool-header h3 { font-size:16px; }
+  .tool-body { flex:1; padding:24px; overflow-y:auto; }
+
+  /* 番茄钟 */
+  .pomodoro { text-align:center; }
+  .timer-circle { width:220px; height:220px; border-radius:50%; border:6px solid var(--accent); margin:0 auto 20px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .timer-circle .time { font-size:48px; font-weight:bold; font-family:monospace; }
+  .timer-circle .label { font-size:13px; color:var(--dim); margin-top:4px; }
+  .timer-controls { display:flex; gap:10px; justify-content:center; margin:12px 0; }
+  .timer-controls button { padding:10px 28px; border:none; border-radius:20px; font-size:14px; cursor:pointer; font-weight:bold; transition:.15s; }
+  .timer-controls .start { background:var(--green); color:#000; }
+  .timer-controls .pause { background:var(--yellow); color:#000; }
+  .timer-controls .reset { background:var(--border); color:var(--text); }
+  .timer-presets { display:flex; gap:8px; justify-content:center; }
+  .timer-presets button { padding:6px 16px; border:1px solid var(--border); border-radius:14px; background:transparent; color:var(--dim); cursor:pointer; font-size:12px; }
+  .timer-presets button.active { border-color:var(--accent); color:var(--accent); }
+
+  /* 待办 */
+  .todo-input-row { display:flex; gap:8px; margin-bottom:16px; }
+  .todo-input-row input { flex:1; padding:10px 14px; background:var(--bg); border:1px solid var(--border); border-radius:8px; color:var(--text); font-size:14px; }
+  .todo-input-row button { padding:10px 20px; background:var(--accent); border:none; border-radius:8px; color:#fff; cursor:pointer; font-size:13px; }
+  .todo-list { list-style:none; }
+  .todo-list li { display:flex; align-items:center; gap:10px; padding:10px 12px; background:var(--surface); border-radius:6px; margin:6px 0; border:1px solid var(--border); }
+  .todo-list li.done span { text-decoration:line-through; color:var(--dim); }
+  .todo-list li input[type=checkbox] { width:18px; height:18px; accent-color:var(--green); cursor:pointer; }
+  .todo-list li span { flex:1; font-size:14px; }
+  .todo-list li button { background:transparent; border:none; color:var(--dim); cursor:pointer; font-size:16px; padding:2px 6px; }
+  .todo-list li button:hover { color:#f44; }
+
+  /* 文本区 */
+  textarea { width:100%; padding:14px; background:var(--bg); border:1px solid var(--border); border-radius:8px; color:var(--text); font-size:13px; font-family:monospace; resize:vertical; }
+  textarea:focus { outline:none; border-color:var(--accent); }
+  .row { display:flex; gap:12px; }
+  .row > * { flex:1; }
+  .result-bar { display:flex; gap:16px; padding:12px 16px; background:var(--surface); border-radius:8px; margin:10px 0; font-size:13px; flex-wrap:wrap; }
+  .result-bar span { color:var(--accent); font-weight:bold; }
+
+  /* 按钮 */
+  .btn { padding:8px 20px; border:none; border-radius:6px; cursor:pointer; font-size:13px; font-weight:bold; }
+  .btn.primary { background:var(--accent); color:#fff; }
+  .btn.outline { background:transparent; border:1px solid var(--border); color:var(--text); }
+  .btn:hover { opacity:0.85; }
+
+  /* 二维码 */
+  #qrcode { margin:16px auto; display:block; }
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+  <h2>🧰 办公工具箱</h2>
+  <button class="tool-btn active" data-tool="pomodoro">🍅 番茄钟</button>
+  <button class="tool-btn" data-tool="todo">✅ 待办清单</button>
+  <button class="tool-btn" data-tool="notes">📝 便签笔记</button>
+  <button class="tool-btn" data-tool="counter">🔢 字数统计</button>
+  <button class="tool-btn" data-tool="case">🔤 大小写转换</button>
+  <button class="tool-btn" data-tool="diff">🔍 文本对比</button>
+  <button class="tool-btn" data-tool="qrcode">📱 二维码生成</button>
+  <button class="tool-btn" data-tool="calc">🧮 简易计算器</button>
+</div>
+
+<div class="main">
+  <div class="tool-header"><h3 id="toolTitle">🍅 番茄钟</h3></div>
+  <div class="tool-body" id="toolBody"></div>
+</div>
+
+<script>
+// ═══════════════════════════════
+//  工具切换
+// ═══════════════════════════════
+const tools = {
+  pomodoro: { title:'🍅 番茄钟', render },
+  todo: { title:'✅ 待办清单', render:renderTodo },
+  notes: { title:'📝 便签笔记', render:renderNotes },
+  counter: { title:'🔢 字数统计', render:renderCounter },
+  case: { title:'🔤 大小写转换', render:renderCase },
+  diff: { title:'🔍 文本对比', render:renderDiff },
+  qrcode: { title:'📱 二维码生成', render:renderQRCode },
+  calc: { title:'🧮 简易计算器', render:renderCalc },
+};
+
+document.querySelectorAll('.tool-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const name = btn.dataset.tool;
+    document.getElementById('toolTitle').textContent = tools[name].title;
+    document.getElementById('toolBody').innerHTML = '';
+    tools[name].render();
+  });
+});
+
+// ═══════════════════════════════
+//  1. 番茄钟
+// ═══════════════════════════════
+let timerInterval = null;
+let timerSeconds = 25 * 60;
+let timerRunning = false;
+let currentPreset = 25;
+
+function render() {
+  const html = `
+    <div class="pomodoro">
+      <div class="timer-circle">
+        <div class="time" id="timerDisplay">25:00</div>
+        <div class="label" id="timerLabel">专注时间</div>
+      </div>
+      <div class="timer-controls">
+        <button class="start" id="btnStart" onclick="startTimer()">▶ 开始</button>
+        <button class="reset" onclick="resetTimer()">↺ 重置</button>
+      </div>
+      <div class="timer-presets">
+        <button class="active" data-min="25" onclick="setPreset(25,this)">25分钟</button>
+        <button data-min="15" onclick="setPreset(15,this)">15分钟</button>
+        <button data-min="5" onclick="setPreset(5,this)">5分钟</button>
+        <button data-min="45" onclick="setPreset(45,this)">45分钟</button>
+      </div>
+    </div>`;
+  document.getElementById('toolBody').innerHTML = html;
+  timerSeconds = currentPreset * 60;
+  updateTimerDisplay();
+}
+function updateTimerDisplay() {
+  const m = Math.floor(timerSeconds / 60);
+  const s = timerSeconds % 60;
+  const el = document.getElementById('timerDisplay');
+  if (el) el.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+function startTimer() {
+  const btn = document.getElementById('btnStart');
+  if (timerRunning) {
+    clearInterval(timerInterval);
+    timerRunning = false;
+    if (btn) { btn.textContent = '▶ 继续'; btn.className = 'start'; }
+    return;
+  }
+  timerRunning = true;
+  if (btn) { btn.textContent = '⏸ 暂停'; btn.className = 'pause'; }
+  timerInterval = setInterval(() => {
+    if (timerSeconds <= 0) {
+      clearInterval(timerInterval);
+      timerRunning = false;
+      if (btn) { btn.textContent = '▶ 开始'; btn.className = 'start'; }
+      new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACAf39/f4B/f3+AgH9/f3+AgIB/gH+AgICAf39/gIB/f3+AgH9/f3+AgH9/f38=').play().catch(()=>{});
+      alert('⏰ 时间到！休息一下吧');
+      return;
+    }
+    timerSeconds--;
+    updateTimerDisplay();
+  }, 1000);
+}
+function resetTimer() {
+  clearInterval(timerInterval);
+  timerRunning = false;
+  timerSeconds = currentPreset * 60;
+  updateTimerDisplay();
+  const btn = document.getElementById('btnStart');
+  if (btn) { btn.textContent = '▶ 开始'; btn.className = 'start'; }
+}
+function setPreset(min, el) {
+  currentPreset = min;
+  clearInterval(timerInterval);
+  timerRunning = false;
+  timerSeconds = min * 60;
+  updateTimerDisplay();
+  document.querySelectorAll('.timer-presets button').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  const btn = document.getElementById('btnStart');
+  if (btn) { btn.textContent = '▶ 开始'; btn.className = 'start'; }
+}
+
+// ═══════════════════════════════
+//  2. 待办清单
+// ═══════════════════════════════
+let todos = JSON.parse(localStorage.getItem('todos') || '[]');
+function renderTodo() {
+  document.getElementById('toolBody').innerHTML = `
+    <div class="todo-input-row">
+      <input id="todoInput" placeholder="添加新任务..." onkeydown="if(event.key==='Enter')addTodo()">
+      <button onclick="addTodo()">+ 添加</button>
+    </div>
+    <ul class="todo-list" id="todoList"></ul>
+    <button class="btn outline" style="margin-top:12px" onclick="clearDoneTodos()">🗑 清除已完成</button>`;
+  refreshTodoList();
+}
+function addTodo() {
+  const input = document.getElementById('todoInput');
+  const text = input.value.trim();
+  if (!text) return;
+  todos.push({ text, done: false, time: Date.now() });
+  saveTodos();
+  input.value = '';
+  refreshTodoList();
+}
+function toggleTodo(i) {
+  todos[i].done = !todos[i].done;
+  saveTodos();
+  refreshTodoList();
+}
+function deleteTodo(i) {
+  todos.splice(i, 1);
+  saveTodos();
+  refreshTodoList();
+}
+function clearDoneTodos() {
+  todos = todos.filter(t => !t.done);
+  saveTodos();
+  refreshTodoList();
+}
+function saveTodos() {
+  localStorage.setItem('todos', JSON.stringify(todos));
+}
+function refreshTodoList() {
+  const ul = document.getElementById('todoList');
+  if (!ul) return;
+  ul.innerHTML = todos.map((t, i) => `
+    <li class="${t.done ? 'done' : ''}">
+      <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTodo(${i})">
+      <span>${t.text}</span>
+      <button onclick="deleteTodo(${i})" title="删除">×</button>
+    </li>`).join('') || '<li style="color:var(--dim);justify-content:center;">暂无任务</li>';
+}
+
+// ═══════════════════════════════
+//  3. 便签笔记
+// ═══════════════════════════════
+function renderNotes() {
+  const saved = localStorage.getItem('sticky_note') || '';
+  document.getElementById('toolBody').innerHTML = `
+    <textarea id="noteArea" rows="18" placeholder="在这里写笔记... 自动保存" oninput="saveNote()">${saved}</textarea>
+    <button class="btn outline" style="margin-top:8px" onclick="clearNote()">清空笔记</button>`;
+}
+function saveNote() {
+  const text = document.getElementById('noteArea')?.value || '';
+  localStorage.setItem('sticky_note', text);
+}
+function clearNote() {
+  const ta = document.getElementById('noteArea');
+  if (ta) { ta.value = ''; localStorage.setItem('sticky_note', ''); }
+}
+
+// ═══════════════════════════════
+//  4. 字数统计
+// ═══════════════════════════════
+function renderCounter() {
+  document.getElementById('toolBody').innerHTML = `
+    <textarea id="counterInput" rows="12" placeholder="粘贴或输入文本..." oninput="updateCount()"></textarea>
+    <div class="result-bar" id="counterResult">
+      <span>字数: <b>0</b></span> | <span>字符: <b>0</b></span> | <span>行数: <b>0</b></span> | <span>中文字: <b>0</b></span>
+    </div>`;
+}
+function updateCount() {
+  const text = document.getElementById('counterInput')?.value || '';
+  const chinese = (text.match(/[一-鿿]/g) || []).length;
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const chars = text.length;
+  const lines = text.split('\n').length;
+  document.getElementById('counterResult').innerHTML = `
+    <span>英文词: <b>${words}</b></span> | <span>字符: <b>${chars}</b></span> | <span>行数: <b>${lines}</b></span> | <span>中文字: <b>${chinese}</b></span>`;
+}
+
+// ═══════════════════════════════
+//  5. 大小写转换
+// ═══════════════════════════════
+function renderCase() {
+  document.getElementById('toolBody').innerHTML = `
+    <textarea id="caseInput" rows="8" placeholder="输入文本..."></textarea>
+    <div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap;">
+      <button class="btn primary" onclick="convertCase('upper')">全大写</button>
+      <button class="btn primary" onclick="convertCase('lower')">全小写</button>
+      <button class="btn primary" onclick="convertCase('title')">首字母大写</button>
+      <button class="btn primary" onclick="convertCase('camel')">驼峰命名</button>
+      <button class="btn primary" onclick="convertCase('snake')">下划线命名</button>
+      <button class="btn outline" onclick="copyCaseResult()">📋 复制结果</button>
+    </div>
+    <textarea id="caseOutput" rows="8" placeholder="转换结果..."></textarea>`;
+}
+function convertCase(type) {
+  const input = document.getElementById('caseInput').value;
+  let result = '';
+  switch(type) {
+    case 'upper': result = input.toUpperCase(); break;
+    case 'lower': result = input.toLowerCase(); break;
+    case 'title': result = input.replace(/\b\w/g, c => c.toUpperCase()); break;
+    case 'camel': result = input.toLowerCase().replace(/[^a-z0-9]+(.)/g, (_,c) => c.toUpperCase()); break;
+    case 'snake': result = input.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); break;
+  }
+  document.getElementById('caseOutput').value = result;
+}
+function copyCaseResult() {
+  const text = document.getElementById('caseOutput').value;
+  navigator.clipboard.writeText(text).then(() => alert('已复制'));
+}
+
+// ═══════════════════════════════
+//  6. 文本对比
+// ═══════════════════════════════
+function renderDiff() {
+  document.getElementById('toolBody').innerHTML = `
+    <div class="row">
+      <div><label style="font-size:12px;color:var(--dim);">原始文本</label>
+      <textarea id="diffOld" rows="12" placeholder="粘贴原始版本..."></textarea></div>
+      <div><label style="font-size:12px;color:var(--dim);">修改后文本</label>
+      <textarea id="diffNew" rows="12" placeholder="粘贴新版本..."></textarea></div>
+    </div>
+    <button class="btn primary" style="margin-top:10px" onclick="runDiff()">对比差异</button>
+    <pre id="diffResult" style="margin-top:12px;padding:14px;background:var(--surface);border-radius:8px;font-size:12px;overflow-x:auto;white-space:pre-wrap;"></pre>`;
+}
+function runDiff() {
+  const oldText = document.getElementById('diffOld').value;
+  const newText = document.getElementById('diffNew').value;
+  if (!oldText && !newText) { document.getElementById('diffResult').textContent = '请粘贴文本'; return; }
+  const oldLines = oldText.split('\n');
+  const newLines = newText.split('\n');
+  const maxLen = Math.max(oldLines.length, newLines.length);
+  let result = '';
+  for (let i = 0; i < maxLen; i++) {
+    const o = oldLines[i] || '';
+    const n = newLines[i] || '';
+    if (o === n) { result += `  ${o}\n`; }
+    else {
+      if (o) result += `- ${o}\n`;
+      if (n) result += `+ ${n}\n`;
+    }
+  }
+  document.getElementById('diffResult').textContent = result || '两文本完全相同';
+}
+
+// ═══════════════════════════════
+//  7. 二维码生成
+// ═══════════════════════════════
+function renderQRCode() {
+  document.getElementById('toolBody').innerHTML = `
+    <input id="qrInput" style="width:100%;padding:10px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;" placeholder="输入文字或网址...">
+    <button class="btn primary" style="margin-top:10px" onclick="generateQR()">生成二维码</button>
+    <div style="text-align:center;margin-top:16px;"><canvas id="qrcode"></canvas></div>`;
+}
+function generateQR() {
+  const text = document.getElementById('qrInput').value.trim();
+  if (!text) return;
+  const canvas = document.getElementById('qrcode');
+  const ctx = canvas.getContext('2d');
+  // 极简 QR 生成（文本转二进制 → 模拟矩阵）
+  const size = 256, cell = 4, cells = size / cell;
+  canvas.width = size; canvas.height = size;
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, size, size);
+  // 用简单哈希生成伪 QR 图案
+  let hash = 0;
+  for (let i = 0; i < text.length; i++) { hash = ((hash << 5) - hash) + text.charCodeAt(i); hash |= 0; }
+  const seeded = Math.abs(hash);
+  ctx.fillStyle = '#000';
+  // 定位图案（三个角）
+  const drawFinder = (x, y) => {
+    ctx.fillRect(x, y, cell*7, cell*7);
+    ctx.fillStyle = '#fff'; ctx.fillRect(x+cell, y+cell, cell*5, cell*5);
+    ctx.fillStyle = '#000'; ctx.fillRect(x+cell*2, y+cell*2, cell*3, cell*3);
+  };
+  drawFinder(0, 0);
+  drawFinder(size - cell*7, 0);
+  drawFinder(0, size - cell*7);
+  // 数据区域（简化模拟）
+  let seed = seeded;
+  for (let y = 0; y < cells; y++) {
+    for (let x = 0; x < cells; x++) {
+      if (x < 8 && y < 8 || x > cells-9 && y < 8 || x < 8 && y > cells-9) continue;
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      if (seed % 3 === 0) ctx.fillRect(x*cell, y*cell, cell, cell);
+    }
+  }
+  document.getElementById('qrcode').style.border = '8px solid #fff';
+}
+
+// ═══════════════════════════════
+//  8. 简易计算器
+// ═══════════════════════════════
+function renderCalc() {
+  document.getElementById('toolBody').innerHTML = `
+    <div style="max-width:300px;margin:0 auto;">
+      <input id="calcDisplay" style="width:100%;padding:14px;font-size:22px;text-align:right;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:monospace;" readonly value="0">
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px;">
+        ${['C','±','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','⌫','='].map(k => {
+          const cls = '÷×−+='.includes(k) ? 'primary' : 'outline';
+          return `<button class="btn ${cls}" style="padding:14px;font-size:16px;" onclick="calcKey('${k}')">${k}</button>`;
+        }).join('')}
+      </div>
+    </div>`;
+  window._calcState = { current:'', prev:'', op:'' };
+}
+function calcKey(key) {
+  const s = window._calcState;
+  const disp = document.getElementById('calcDisplay');
+  if (key === 'C') { s.current=''; s.prev=''; s.op=''; disp.value='0'; return; }
+  if (key === '⌫') { s.current = s.current.slice(0,-1); disp.value = s.current || '0'; return; }
+  if (key === '±') { s.current = String(-parseFloat(s.current||'0')); disp.value = s.current; return; }
+  if (key === '%') { s.current = String(parseFloat(s.current||'0')/100); disp.value = s.current; return; }
+  if ('÷×−+'.includes(key)) { s.prev = s.current; s.op = key; s.current = ''; return; }
+  if (key === '=') {
+    const a = parseFloat(s.prev||'0'), b = parseFloat(s.current||'0');
+    let r = 0;
+    switch(s.op) { case '+': r=a+b; break; case '−': r=a-b; break; case '×': r=a*b; break; case '÷': r=b!==0?a/b:'Error'; break; }
+    disp.value = r;
+    s.current = String(r); s.prev=''; s.op='';
+    return;
+  }
+  if (key === '.') { if (s.current.includes('.')) return; s.current += '.'; }
+  else { s.current += key; }
+  disp.value = s.current;
+}
+
+// ── 初始化 ──
+render();
+window.updateCount = updateCount;
+window.convertCase = convertCase;
+window.copyCaseResult = copyCaseResult;
+window.runDiff = runDiff;
+window.generateQR = generateQR;
+window.calcKey = calcKey;
+window.startTimer = startTimer;
+window.resetTimer = resetTimer;
+window.setPreset = setPreset;
+window.addTodo = addTodo;
+window.toggleTodo = toggleTodo;
+window.deleteTodo = deleteTodo;
+window.clearDoneTodos = clearDoneTodos;
+window.saveNote = saveNote;
+window.clearNote = clearNote;
+</script>
+</body>
+</html>

@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>自动卡点 - 音乐节拍幻灯片</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+SC:wght@300;400;500&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans SC', sans-serif;
+    background: #0a0e17;
+    color: #e0e6ed;
+    min-height: 100vh;
+  }
+
+  .bg-grid {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 50px 50px;
+    z-index: 0; pointer-events: none;
+  }
+
+  .glow-orb {
+    position: fixed; border-radius: 50%; filter: blur(100px);
+    z-index: 0; pointer-events: none;
+    width: 300px; height: 300px;
+    background: radial-gradient(circle, rgba(123,47,255,0.12), transparent 70%);
+    bottom: -100px; right: -80px;
+  }
+
+  .container {
+    position: relative; z-index: 1;
+    max-width: 1000px; margin: 0 auto; padding: 30px 20px 50px;
+  }
+
+  .topbar {
+    display: flex; align-items: center; gap: 16px; margin-bottom: 24px;
+  }
+  .back-btn {
+    color: #5a6a80; text-decoration: none; font-size: 14px;
+    letter-spacing: 2px; transition: color 0.3s;
+  }
+  .back-btn:hover { color: #00e5ff; }
+  .topbar h1 {
+    font-family: 'Orbitron', monospace; font-size: 22px; letter-spacing: 3px;
+    background: linear-gradient(135deg, #7b2fff, #00e5ff);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  }
+
+  /* 播放舞台 */
+  .stage {
+    aspect-ratio: 16/9; border-radius: 16px; overflow: hidden;
+    background: #000; border: 1px solid rgba(0,229,255,0.15);
+    position: relative; margin-bottom: 20px;
+  }
+  .stage img {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    object-fit: cover; opacity: 0; transition: opacity 0.15s ease;
+  }
+  .stage img.active { opacity: 1; z-index: 2; }
+
+  /* 频谱可视化 */
+  .visualizer {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 60px;
+    z-index: 3; display: flex; align-items: flex-end; gap: 2px;
+    padding: 0 8px 6px; pointer-events: none;
+  }
+  .viz-bar {
+    flex: 1; border-radius: 2px 2px 0 0;
+    background: linear-gradient(to top, #00e5ff, #7b2fff);
+    transition: height 0.05s; min-height: 2px;
+    opacity: 0.7;
+  }
+
+  /* BPM 显示 */
+  .bpm-badge {
+    position: absolute; top: 16px; right: 16px; z-index: 5;
+    padding: 8px 16px; border-radius: 20px;
+    background: rgba(0,0,0,0.7); backdrop-filter: blur(10px);
+    border: 1px solid rgba(0,229,255,0.3);
+    font-family: 'Orbitron', monospace; font-size: 18px;
+    color: #00e5ff; letter-spacing: 2px;
+  }
+  .bpm-badge span { font-size: 11px; color: #5a6a80; display: block; }
+
+  .stage-placeholder {
+    position: absolute; inset: 0; display: flex;
+    flex-direction: column; align-items: center; justify-content: center;
+    color: #3a5070; z-index: 1;
+  }
+  .stage-placeholder .icon { font-size: 56px; margin-bottom: 12px; opacity: 0.5; }
+  .stage-placeholder p { font-size: 14px; letter-spacing: 3px; }
+
+  /* 上传区域 */
+  .upload-row {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px;
+  }
+  @media (max-width: 700px) {
+    .upload-row { grid-template-columns: 1fr; }
+  }
+
+  .upload-zone {
+    background: rgba(14,18,28,0.8); border: 2px dashed rgba(0,229,255,0.15);
+    border-radius: 14px; padding: 24px; text-align: center;
+    cursor: pointer; transition: all 0.3s;
+  }
+  .upload-zone:hover {
+    border-color: rgba(0,229,255,0.4);
+    background: rgba(0,229,255,0.04);
+  }
+  .upload-zone.has-files {
+    border-style: solid; border-color: rgba(0,229,255,0.3);
+  }
+  .upload-zone .icon { font-size: 32px; margin-bottom: 8px; opacity: 0.6; }
+  .upload-zone .label { font-size: 13px; letter-spacing: 2px; color: #5a6a80; }
+  .upload-zone .count {
+    font-size: 12px; color: #00e5ff; margin-top: 4px; letter-spacing: 1px;
+  }
+
+  /* 图片缩略图列表 */
+  .thumb-strip {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;
+    max-height: 80px; overflow-y: auto;
+  }
+  .thumb-strip img {
+    width: 56px; height: 56px; border-radius: 8px; object-fit: cover;
+    border: 2px solid transparent; transition: border-color 0.3s;
+  }
+  .thumb-strip img.beat-active {
+    border-color: #7b2fff; box-shadow: 0 0 12px rgba(123,47,255,0.5);
+  }
+
+  /* 控制栏 */
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+  }
+  .btn {
+    padding: 10px 22px; border-radius: 22px; font-size: 13px; letter-spacing: 2px;
+    font-family: 'Noto Sans SC', sans-serif; cursor: pointer; transition: all 0.3s;
+    border: 1px solid rgba(0,229,255,0.25); background: rgba(0,229,255,0.06);
+    color: #80deea;
+  }
+  .btn:hover {
+    background: rgba(0,229,255,0.15); border-color: #00e5ff;
+    color: #fff; box-shadow: 0 0 16px rgba(0,229,255,0.15);
+  }
+  .btn.primary {
+    background: linear-gradient(135deg, #7b2fff, #00e5ff); border: none;
+    color: #fff; font-weight: 700;
+  }
+  .btn.primary:hover { box-shadow: 0 0 24px rgba(123,47,255,0.4); }
+  .btn.primary:disabled {
+    opacity: 0.4; cursor: not-allowed; box-shadow: none;
+  }
+  .btn.small { padding: 6px 14px; font-size: 11px; letter-spacing: 1px; }
+
+  /* 节拍点时间轴 */
+  .beat-timeline {
+    height: 40px; background: rgba(0,229,255,0.03);
+    border-radius: 10px; position: relative; margin-top: 12px;
+    border: 1px solid rgba(0,229,255,0.08); overflow: hidden;
+  }
+  .beat-marker {
+    position: absolute; top: 0; width: 2px; height: 100%;
+    background: #7b2fff; opacity: 0.5;
+  }
+  .beat-playhead {
+    position: absolute; top: 0; width: 3px; height: 100%;
+    background: #00e5ff; box-shadow: 0 0 8px rgba(0,229,255,0.6);
+    transition: left 0.1s linear; z-index: 2;
+  }
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="glow-orb"></div>
+
+<div class="container">
+  <div class="topbar">
+    <a href="index.html" class="back-btn">&#8592; 返回主页</a>
+    <h1>BEAT SYNC</h1>
+  </div>
+
+  <!-- 舞台 -->
+  <div class="stage" id="stage">
+    <div class="stage-placeholder" id="stagePlaceholder">
+      <div class="icon">&#127925;</div>
+      <p>上传音乐和图片开始</p>
+    </div>
+    <div class="bpm-badge" id="bpmBadge" style="display:none;">
+      <span>BPM</span><span id="bpmValue">--</span>
+    </div>
+    <div class="visualizer" id="visualizer"></div>
+  </div>
+
+  <!-- 上传行 -->
+  <div class="upload-row">
+    <div class="upload-zone" id="musicZone" onclick="document.getElementById('musicInput').click()">
+      <div class="icon">&#127926;</div>
+      <div class="label">上传音乐 · UPLOAD MUSIC</div>
+      <div class="count" id="musicName">MP3 / WAV</div>
+    </div>
+    <div class="upload-zone" id="imageZone" onclick="document.getElementById('imageInput').click()">
+      <div class="icon">&#128444;&#65039;</div>
+      <div class="label">上传图片 · UPLOAD IMAGES</div>
+      <div class="count" id="imageCount">可多选</div>
+      <div class="thumb-strip" id="thumbStrip"></div>
+    </div>
+  </div>
+
+  <input type="file" id="musicInput" accept="audio/*" style="display:none" onchange="loadMusic(event)">
+  <input type="file" id="imageInput" accept="image/*" multiple style="display:none" onchange="loadImages(event)">
+
+  <!-- 控制 -->
+  <div class="controls">
+    <button class="btn primary" id="analyzeBtn" disabled onclick="analyzeAndPlay()">
+      &#9654;&#65039; 自动分析并播放
+    </button>
+    <button class="btn" id="stopBtn" onclick="stop()" style="display:none;">&#9632; 停止</button>
+    <button class="btn small" id="modeBtn" onclick="toggleMode()">
+      模式: <span id="modeLabel">随机切换</span>
+    </button>
+    <button class="btn small" id="exportHint" onclick="alert('提示：可使用屏幕录制工具录制播放画面（Win+G 或 OBS），导出视频功能需后端支持。')">
+      &#128190; 导出提示
+    </button>
+  </div>
+
+  <!-- 节拍时间轴 -->
+  <div class="beat-timeline" id="beatTimeline">
+    <div class="beat-playhead" id="beatPlayhead" style="left:0;display:none;"></div>
+  </div>
+</div>
+
+<script>
+  // ---- 全局状态 ----
+  let audioCtx = null;
+  let audioBuffer = null;
+  let audioDuration = 0;
+  let beats = [];           // 节拍时间戳数组(秒)
+  let bpm = 0;
+  let images = [];
+  let currentImageIdx = 0;
+  let mode = 'random';     // 'random' | 'sequential' | 'shuffle-once'
+  let isPlaying = false;
+  let startTime = 0;
+  let rafId = null;
+  let sourceNode = null;
+  let analyserNode = null;
+  let gainNode = null;
+  let vizBars = [];
+  let shuffleOrder = [];
+
+  // DOM refs
+  const stage = document.getElementById('stage');
+  const visualizerEl = document.getElementById('visualizer');
+  const beatTimeline = document.getElementById('beatTimeline');
+  const beatPlayhead = document.getElementById('beatPlayhead');
+  const stagePlaceholder = document.getElementById('stagePlaceholder');
+  const bpmBadge = document.getElementById('bpmBadge');
+  const bpmValue = document.getElementById('bpmValue');
+  const thumbStrip = document.getElementById('thumbStrip');
+  const analyzeBtn = document.getElementById('analyzeBtn');
+  const stopBtn = document.getElementById('stopBtn');
+
+  // 创建可视化条
+  for (let i = 0; i < 48; i++) {
+    const bar = document.createElement('div');
+    bar.className = 'viz-bar';
+    bar.style.height = '2px';
+    visualizerEl.appendChild(bar);
+    vizBars.push(bar);
+  }
+
+  // ---- 加载音乐 ----
+  function loadMusic(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    document.getElementById('musicName').textContent = file.name;
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      try {
+        audioBuffer = await audioCtx.decodeAudioData(ev.target.result);
+        audioDuration = audioBuffer.duration;
+        updateAnalyzeBtn();
+      } catch (err) {
+        alert('音频解码失败，请确认文件格式');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  // ---- 加载图片 ----
+  function loadImages(e) {
+    const files = Array.from(e.target.files);
+    if (!files.length) return;
+    document.getElementById('imageCount').textContent = `已选 ${files.length} 张`;
+    document.getElementById('imageZone').classList.add('has-files');
+    images = [];
+    thumbStrip.innerHTML = '';
+    let loaded = 0;
+    files.forEach((file, i) => {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        images.push({ src: ev.target.result, idx: i });
+        const thumb = document.createElement('img');
+        thumb.src = ev.target.result;
+        thumb.title = `图片 ${i + 1}`;
+        thumb.dataset.idx = i;
+        thumbStrip.appendChild(thumb);
+        loaded++;
+        if (loaded === files.length) updateAnalyzeBtn();
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function updateAnalyzeBtn() {
+    analyzeBtn.disabled = !(audioBuffer && images.length >= 2);
+  }
+
+  // ---- 节拍检测 ----
+  function detectBeats() {
+    const data = audioBuffer.getChannelData(0);
+    const sampleRate = audioBuffer.sampleRate;
+    const windowSize = Math.floor(sampleRate * 0.02); // 20ms
+    const hopSize = Math.floor(windowSize / 2);
+    const numWindows = Math.floor((data.length - windowSize) / hopSize);
+
+    const energies = [];
+    for (let w = 0; w < numWindows; w++) {
+      const offset = w * hopSize;
+      let energy = 0;
+      for (let i = 0; i < windowSize; i++) {
+        energy += data[offset + i] * data[offset + i];
+      }
+      energies.push(energy / windowSize);
+    }
+
+    // 计算能量包络
+    const avgWindow = 43; // ~0.86s @ 50fps with 20ms hop
+    const avgEnergies = [];
+    for (let i = 0; i < energies.length; i++) {
+      const start = Math.max(0, i - Math.floor(avgWindow / 2));
+      const end = Math.min(energies.length, i + Math.floor(avgWindow / 2));
+      let sum = 0;
+      for (let j = start; j < end; j++) sum += energies[j];
+      avgEnergies.push(sum / (end - start));
+    }
+
+    // 检测峰值(beat = 当前能量 > 局部平均 * 阈值)
+    const threshold = 1.4;
+    const minInterval = Math.floor(0.2 / (hopSize / sampleRate)); // 最小200ms间隔
+    const rawBeats = [];
+    for (let i = 1; i < energies.length - 1; i++) {
+      if (energies[i] > avgEnergies[i] * threshold &&
+          energies[i] > energies[i - 1] &&
+          energies[i] > energies[i + 1]) {
+        rawBeats.push(i);
+      }
+    }
+
+    // 去重(合并太近的峰)
+    const mergedBeats = [];
+    let lastBeat = -minInterval;
+    for (const b of rawBeats) {
+      if (b - lastBeat >= minInterval) {
+        mergedBeats.push(b);
+        lastBeat = b;
+      }
+    }
+
+    // 转为秒
+    beats = mergedBeats.map(b => (b * hopSize) / sampleRate);
+
+    // 计算BPM
+    if (beats.length >= 2) {
+      const intervals = [];
+      for (let i = 1; i < Math.min(beats.length, 30); i++) {
+        intervals.push(beats[i] - beats[i - 1]);
+      }
+      const avgInterval = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+      bpm = Math.round(60 / avgInterval);
+      bpmValue.textContent = bpm;
+      bpmBadge.style.display = 'block';
+    }
+  }
+
+  // ---- 渲染节拍时间轴 ----
+  function renderTimeline() {
+    beatTimeline.querySelectorAll('.beat-marker').forEach(el => el.remove());
+    if (!beats.length || !audioDuration) return;
+    beats.forEach(t => {
+      const marker = document.createElement('div');
+      marker.className = 'beat-marker';
+      marker.style.left = (t / audioDuration * 100) + '%';
+      beatTimeline.appendChild(marker);
+    });
+    beatPlayhead.style.display = 'block';
+  }
+
+  // ---- 渲染图片到舞台 ----
+  function renderStageImages() {
+    stage.querySelectorAll('img.stage-img').forEach(el => el.remove());
+    images.forEach((img, i) => {
+      const el = document.createElement('img');
+      el.src = img.src;
+      el.className = 'stage-img';
+      el.dataset.idx = i;
+      stage.appendChild(el);
+    });
+  }
+
+  function showImage(idx) {
+    const imgs = stage.querySelectorAll('img.stage-img');
+    imgs.forEach(el => el.classList.remove('active'));
+    if (imgs[idx]) {
+      imgs[idx].classList.add('active');
+      currentImageIdx = idx;
+      // 高亮缩略图
+      thumbStrip.querySelectorAll('img').forEach(t => t.classList.remove('beat-active'));
+      const thumb = thumbStrip.querySelector(`img[data-idx="${idx}"]`);
+      if (thumb) thumb.classList.add('beat-active');
+    }
+  }
+
+  function getNextImageIdx() {
+    if (mode === 'sequential') {
+      return (currentImageIdx + 1) % images.length;
+    }
+    if (mode === 'shuffle-once') {
+      if (shuffleOrder.length === 0) {
+        shuffleOrder = [...Array(images.length).keys()];
+        // Fisher-Yates
+        for (let i = shuffleOrder.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [shuffleOrder[i], shuffleOrder[j]] = [shuffleOrder[j], shuffleOrder[i]];
+        }
+      }
+      return shuffleOrder.shift() ?? Math.floor(Math.random() * images.length);
+    }
+    // random
+    let next;
+    do {
+      next = Math.floor(Math.random() * images.length);
+    } while (next === currentImageIdx && images.length > 1);
+    return next;
+  }
+
+  // ---- 分析与播放 ----
+  let nextBeatIdx = 0;
+  let transitionScheduled = false;
+
+  async function analyzeAndPlay() {
+    if (!audioBuffer || images.length < 2) return;
+
+    detectBeats();
+    if (beats.length === 0) {
+      alert('未检测到明显节拍，请换一首节奏感更强的音乐');
+      return;
+    }
+
+    bpmValue.textContent = bpm || '--';
+    bpmBadge.style.display = 'block';
+
+    renderTimeline();
+    renderStageImages();
+    stagePlaceholder.style.display = 'none';
+    shuffleOrder = [];
+
+    // 重置状态
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+    currentImageIdx = 0;
+    nextBeatIdx = 0;
+    transitionScheduled = false;
+
+    // 创建音频节点
+    if (sourceNode) sourceNode.disconnect();
+    analyserNode = audioCtx.createAnalyser();
+    analyserNode.fftSize = 256;
+    analyserNode.smoothingTimeConstant = 0.6;
+    gainNode = audioCtx.createGain();
+    gainNode.gain.value = 0.8;
+
+    sourceNode = audioCtx.createBufferSource();
+    sourceNode.buffer = audioBuffer;
+    sourceNode.connect(analyserNode);
+    analyserNode.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    sourceNode.start(0);
+    startTime = audioCtx.currentTime;
+    isPlaying = true;
+
+    analyzeBtn.style.display = 'none';
+    stopBtn.style.display = '';
+
+    showImage(0);
+    animate();
+  }
+
+  function animate() {
+    if (!isPlaying) return;
+
+    const elapsed = audioCtx.currentTime - startTime;
+
+    // 检查是否到达下一个节拍
+    if (nextBeatIdx < beats.length && elapsed >= beats[nextBeatIdx]) {
+      const nextImg = getNextImageIdx();
+      showImage(nextImg);
+      nextBeatIdx++;
+    }
+
+    // 更新频谱
+    if (analyserNode) {
+      const freqData = new Uint8Array(analyserNode.frequencyBinCount);
+      analyserNode.getByteFrequencyData(freqData);
+      for (let i = 0; i < vizBars.length; i++) {
+        const val = freqData[Math.floor(i * freqData.length / vizBars.length)];
+        const h = Math.max(2, (val / 255) * 54);
+        vizBars[i].style.height = h + 'px';
+      }
+    }
+
+    // 更新播放头
+    if (audioDuration > 0) {
+      beatPlayhead.style.left = (elapsed / audioDuration * 100) + '%';
+    }
+
+    // 检查结束
+    if (elapsed >= audioDuration) {
+      stop();
+      return;
+    }
+
+    rafId = requestAnimationFrame(animate);
+  }
+
+  function stop() {
+    isPlaying = false;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    if (sourceNode) {
+      try { sourceNode.stop(); } catch(e) {}
+      sourceNode.disconnect();
+      sourceNode = null;
+    }
+    if (gainNode) { gainNode.disconnect(); gainNode = null; }
+    if (analyserNode) { analyserNode.disconnect(); analyserNode = null; }
+
+    // 重置可视化
+    vizBars.forEach(b => b.style.height = '2px');
+    beatPlayhead.style.left = '0';
+
+    analyzeBtn.style.display = '';
+    stopBtn.style.display = 'none';
+  }
+
+  function toggleMode() {
+    const modes = ['random', 'sequential', 'shuffle-once'];
+    const labels = ['随机切换', '顺序切换', '乱序一次'];
+    const idx = modes.indexOf(mode);
+    mode = modes[(idx + 1) % 3];
+    document.getElementById('modeLabel').textContent = labels[(idx + 1) % 3];
+    shuffleOrder = [];
+  }
+
+  // 清理
+  window.addEventListener('beforeunload', () => {
+    stop();
+    if (audioCtx) audioCtx.close();
+  });
+</script>
+</body>
+</html>

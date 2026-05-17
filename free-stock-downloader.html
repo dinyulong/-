@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>免费素材下载工具 - Mixkit / Pixabay / Coverr</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Microsoft YaHei',sans-serif; background:#0f0f1a; color:#eee; min-height:100vh; }
+  header { background:#1a1a2e; padding:16px 24px; border-bottom:1px solid #333; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:18px; color:#e94560; margin-right:16px; }
+  .src-tab { padding:8px 18px; border:1px solid #444; border-radius:20px; cursor:pointer; font-size:13px; background:transparent; color:#aaa; transition:all .2s; }
+  .src-tab.active { background:#e94560; color:#fff; border-color:#e94560; }
+  .src-tab:hover { border-color:#e94560; }
+
+  .search-bar { display:flex; gap:8px; padding:16px 24px; background:#16162a; }
+  .search-bar input { flex:1; padding:10px 16px; background:#0f0f1a; border:1px solid #333; border-radius:8px; color:#eee; font-size:14px; max-width:500px; }
+  .search-bar select { padding:10px; background:#0f0f1a; border:1px solid #333; border-radius:8px; color:#eee; font-size:13px; }
+  .search-bar button { padding:10px 24px; background:#e94560; border:none; border-radius:8px; color:#fff; cursor:pointer; font-size:14px; font-weight:bold; }
+  .search-bar button:hover { background:#d63850; }
+
+  .api-key-hint { font-size:11px; color:#666; padding:4px 24px; background:#16162a; }
+  .api-key-hint input { width:260px; padding:4px 8px; background:#0f0f1a; border:1px solid #333; color:#aaa; font-size:11px; border-radius:4px; margin:0 6px; }
+
+  .stats { padding:8px 24px; font-size:12px; color:#666; background:#16162a; border-bottom:1px solid #222; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; padding:20px 24px; }
+  .card { background:#1a1a2e; border-radius:10px; overflow:hidden; border:1px solid #2a2a3a; transition:transform .2s; }
+  .card:hover { transform:translateY(-2px); border-color:#e94560; }
+  .card video { width:100%; height:160px; object-fit:cover; background:#000; }
+  .card .thumb-wrap { position:relative; cursor:pointer; }
+  .card .thumb-wrap img { width:100%; height:160px; object-fit:cover; display:block; }
+  .card .play-icon { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.3); opacity:0; transition:opacity .2s; }
+  .card .thumb-wrap:hover .play-icon { opacity:1; }
+  .play-icon span { font-size:40px; }
+  .card .info { padding:10px 12px; }
+  .card .title { font-size:13px; font-weight:bold; margin-bottom:6px; line-height:1.3; max-height:34px; overflow:hidden; }
+  .card .meta { font-size:11px; color:#888; display:flex; gap:12px; }
+  .card .downloads { display:flex; gap:6px; padding:8px 12px 12px; flex-wrap:wrap; }
+  .card .downloads a, .card .downloads button { padding:6px 12px; background:#e94560; color:#fff; text-decoration:none; border-radius:4px; font-size:11px; border:none; cursor:pointer; white-space:nowrap; }
+  .card .downloads a.secondary, .card .downloads button.secondary { background:#2a2a4a; }
+  .card .downloads a:hover, .card .downloads button:hover { opacity:0.85; }
+  .card .source-tag { font-size:10px; background:#2a2a4a; color:#aaa; padding:2px 8px; border-radius:10px; }
+
+  .loading { text-align:center; padding:60px; color:#666; }
+  .loading .spinner { width:40px; height:40px; border:3px solid #333; border-top-color:#e94560; border-radius:50%; animation:spin 1s linear infinite; margin:0 auto 16px; }
+  @keyframes spin { to{transform:rotate(360deg);} }
+  .no-results { text-align:center; padding:60px; color:#666; font-size:14px; }
+
+  .preview-modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:100; align-items:center; justify-content:center; }
+  .preview-modal.show { display:flex; }
+  .preview-modal video { max-width:90vw; max-height:80vh; border-radius:8px; }
+  .preview-modal .close { position:absolute; top:20px; right:30px; font-size:30px; color:#fff; cursor:pointer; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📦 免费素材下载</h1>
+  <button class="src-tab active" data-src="mixkit">Mixkit</button>
+  <button class="src-tab" data-src="pixabay">Pixabay</button>
+  <button class="src-tab" data-src="coverr">Coverr</button>
+  <button class="src-tab" data-src="pexels">Pexels</button>
+</header>
+
+<div class="api-key-hint" id="apiKeyHint" style="display:none;">
+  🔑 Pixabay API Key: <input id="pixabayKey" placeholder="在此粘贴你的免费API Key" onchange="saveKey()">
+  <a href="https://pixabay.com/api/docs/" target="_blank" style="color:#e94560;">获取免费Key →</a>（注册即得，无需审核）
+</div>
+
+<div class="search-bar">
+  <input id="searchInput" placeholder="输入关键词搜索免费素材..." onkeydown="if(event.key==='Enter')search()">
+  <select id="category">
+    <option value="">全部分类</option>
+    <option value="nature">自然风景</option>
+    <option value="city">城市</option>
+    <option value="technology">科技</option>
+    <option value="people">人物</option>
+    <option value="animal">动物</option>
+    <option value="food">美食</option>
+    <option value="business">商务</option>
+    <option value="abstract">抽象</option>
+    <option value="aerial">航拍</option>
+    <option value="slowmotion">慢动作</option>
+  </select>
+  <button onclick="search()">🔍 搜索</button>
+</div>
+
+<div class="stats" id="stats">💡 点击搜索开始查找免费素材</div>
+<div class="grid" id="grid"></div>
+
+<div class="preview-modal" id="previewModal" onclick="closePreview()">
+  <span class="close">&times;</span>
+  <video id="previewVideo" controls autoplay loop></video>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+//  状态
+// ══════════════════════════════════════════
+let currentSource = 'mixkit';
+const CORS_PROXY = 'https://corsproxy.io/?';  // 免费 CORS 代理
+let pixabayKey = localStorage.getItem('pixabay_key') || '';
+
+// ══════════════════════════════════════════
+//  源切换
+// ══════════════════════════════════════════
+document.querySelectorAll('.src-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.src-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentSource = btn.dataset.src;
+    document.getElementById('apiKeyHint').style.display = currentSource === 'pixabay' ? '' : 'none';
+    if (currentSource === 'pixabay') {
+      document.getElementById('pixabayKey').value = pixabayKey;
+    }
+    document.getElementById('grid').innerHTML = '';
+    document.getElementById('stats').textContent = `当前源: ${btn.textContent.trim()} — 输入关键词搜索`;
+  });
+});
+
+function saveKey() {
+  pixabayKey = document.getElementById('pixabayKey').value.trim();
+  localStorage.setItem('pixabay_key', pixabayKey);
+}
+
+// ══════════════════════════════════════════
+//  搜索
+// ══════════════════════════════════════════
+async function search() {
+  const query = document.getElementById('searchInput').value.trim();
+  const category = document.getElementById('category').value;
+  const grid = document.getElementById('grid');
+  const stats = document.getElementById('stats');
+
+  grid.innerHTML = '<div class="loading"><div class="spinner"></div>正在搜索...</div>';
+
+  try {
+    let results = [];
+    switch (currentSource) {
+      case 'mixkit':  results = await searchMixkit(query, category); break;
+      case 'pixabay': results = await searchPixabay(query, category); break;
+      case 'coverr':  results = await searchCoverr(query, category); break;
+      case 'pexels':  results = await searchPexels(query, category); break;
+    }
+
+    if (results.length === 0) {
+      grid.innerHTML = '<div class="no-results">😕 没有找到结果，试试其他关键词<br><br>提示：英文关键词效果更好（如 nature, city, technology）</div>';
+      stats.textContent = '无结果';
+      return;
+    }
+
+    stats.textContent = `找到 ${results.length} 个素材 | 源: ${currentSource}`;
+    renderResults(results);
+  } catch (e) {
+    console.error(e);
+    grid.innerHTML = `<div class="no-results">❌ 搜索出错: ${e.message}<br><br>可能是 CORS 限制或网络问题，试试其他源</div>`;
+    stats.textContent = '搜索失败';
+  }
+}
+
+// ══════════════════════════════════════════
+//  Mixkit (免费，无需API Key)
+// ══════════════════════════════════════════
+async function searchMixkit(query, category) {
+  const searchQuery = query || category || 'nature';
+  // Mixkit 使用内部 GraphQL 或页面渲染，这里用页面解析方式
+  const url = `https://mixkit.co/free-stock-video/${searchQuery.replace(/\s+/g, '-').toLowerCase()}/`;
+
+  // Mixkit 的主搜索页是 SPA，数据在页面内嵌的 JSON 中
+  // 尝试直接抓取
+  const apiUrl = `https://mixkit.co/api/v1/search/?query=${encodeURIComponent(searchQuery)}&orderBy=relevance&page=1&itemsPerPage=30`;
+
+  try {
+    const resp = await fetch(CORS_PROXY + encodeURIComponent(apiUrl));
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    return (data.results || data.hits || data.data || []).map(item => ({
+      id: item.id || item.slug,
+      title: item.title || item.name || 'Untitled',
+      thumbnail: item.thumbnail || item.thumb || item.preview || '',
+      duration: item.duration || 0,
+      downloads: [
+        { label: '1080p', url: item.download || item.file || item.video_files?.find(f=>f.quality==='1080p')?.url || '' },
+        { label: '720p', url: item.download_720 || item.video_files?.find(f=>f.quality==='720p')?.url || '' },
+      ].filter(d => d.url),
+      source: 'Mixkit',
+      pageUrl: item.url || `https://mixkit.co/free-stock-video/${item.slug || ''}`,
+    }));
+  } catch (e) {
+    // Mixkit API 可能需要不同的端点，尝试回退方案
+    console.warn('Mixkit API failed, trying alternative...', e.message);
+    return await searchMixkitFallback(searchQuery);
+  }
+}
+
+async function searchMixkitFallback(query) {
+  // Mixkit 的公开页面 URL 模式
+  // /free-stock-video/category-name/
+  const resp = await fetch(CORS_PROXY + encodeURIComponent(
+    `https://mixkit.co/free-stock-video/${query.replace(/\s+/g, '-').toLowerCase()}/`
+  ));
+  const html = await resp.text();
+
+  // 从 HTML 中提取视频数据 (Mixkit 在 script 标签中有 JSON 数据)
+  const results = [];
+  // 匹配 video card 的数据
+  const cardRegex = /<a[^>]*href="(\/free-stock-video\/[^"]+)"[^>]*>[\s\S]*?<img[^>]*src="([^"]+)"[^>]*>/gi;
+  let match;
+  const seen = new Set();
+  while ((match = cardRegex.exec(html)) !== null && results.length < 30) {
+    const pagePath = match[1];
+    const thumb = match[2];
+    if (!seen.has(pagePath)) {
+      seen.add(pagePath);
+      const slug = pagePath.split('/').filter(Boolean).pop();
+      results.push({
+        id: slug,
+        title: slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+        thumbnail: thumb,
+        duration: 0,
+        downloads: [{ label: 'Download', url: `https://mixkit.co${pagePath}download/` }],
+        source: 'Mixkit',
+        pageUrl: `https://mixkit.co${pagePath}`,
+      });
+    }
+  }
+
+  if (results.length === 0) {
+    // 最后的回退：从 Mixkit 首页或分类页抓取
+    const catResp = await fetch(CORS_PROXY + encodeURIComponent('https://mixkit.co/free-stock-video/'));
+    const catHtml = await catResp.text();
+    const allMatches = [...catHtml.matchAll(/href="(\/free-stock-video\/[^"]+)"/g)];
+    const uniquePaths = [...new Set(allMatches.map(m => m[1]).filter(p => !p.includes('?')))];
+    for (const path of uniquePaths.slice(0, 30)) {
+      const slug = path.split('/').filter(Boolean).pop();
+      if (!slug || slug === 'free-stock-video') continue;
+      results.push({
+        id: slug,
+        title: slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+        thumbnail: '',
+        duration: 0,
+        downloads: [{ label: '查看页面', url: `https://mixkit.co${path}` }],
+        source: 'Mixkit',
+        pageUrl: `https://mixkit.co${path}`,
+      });
+    }
+  }
+
+  return results;
+}
+
+// ══════════════════════════════════════════
+//  Pixabay (需要免费API Key)
+// ══════════════════════════════════════════
+async function searchPixabay(query, category) {
+  if (!pixabayKey) {
+    throw new Error('请先在上方输入 Pixabay API Key（免费注册获取: pixabay.com/api/docs/）');
+  }
+  const searchQuery = query || category || 'nature';
+  const apiUrl = `https://pixabay.com/api/videos/?key=${pixabayKey}&q=${encodeURIComponent(searchQuery)}&per_page=30&safesearch=true`;
+
+  const resp = await fetch(apiUrl);  // Pixabay API 支持 CORS
+  if (!resp.ok) throw new Error(`Pixabay HTTP ${resp.status}`);
+  const data = await resp.json();
+
+  return (data.hits || []).map(item => ({
+    id: item.id,
+    title: item.tags || 'Untitled',
+    thumbnail: item.videos?.small?.thumbnail || item.userImageURL || '',
+    duration: item.duration || 0,
+    downloads: [
+      { label: '4K', url: item.videos?.large?.url || '' },
+      { label: '1080p', url: item.videos?.medium?.url || '' },
+      { label: '720p', url: item.videos?.small?.url || '' },
+    ].filter(d => d.url),
+    source: 'Pixabay',
+    pageUrl: item.pageURL || '',
+  }));
+}
+
+// ══════════════════════════════════════════
+//  Coverr (免费，无需API Key)
+// ══════════════════════════════════════════
+async function searchCoverr(query, category) {
+  const searchQuery = query || category || 'nature';
+  // Coverr 有公开的页面结构
+  const apiUrl = `https://coverr.co/api/videos?q=${encodeURIComponent(searchQuery)}&page=1&limit=30`;
+
+  try {
+    const resp = await fetch(CORS_PROXY + encodeURIComponent(apiUrl));
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    return (data.hits || data.results || data.data || []).map(item => ({
+      id: item.id,
+      title: item.title || item.description || 'Untitled',
+      thumbnail: item.thumbnail || item.poster || '',
+      duration: item.duration || 0,
+      downloads: [
+        { label: '1080p', url: item.url || item.mp4 || item.file || '' },
+        { label: '720p', url: item.url_720 || '' },
+      ].filter(d => d.url),
+      source: 'Coverr',
+      pageUrl: item.page || '',
+    }));
+  } catch(e) {
+    // Coverr 的结构可能已变化，尝试从页面抓取
+    console.warn('Coverr API failed, trying page scrape...');
+    const resp = await fetch(CORS_PROXY + encodeURIComponent(`https://coverr.co/s?q=${encodeURIComponent(searchQuery)}`));
+    const html = await resp.text();
+    const results = [];
+    const videoRegex = /<source[^>]*src="([^"]+\.mp4[^"]*)"[^>]*>/gi;
+    const posterRegex = /poster="([^"]+)"/gi;
+    let vMatch, pMatch;
+    const urls = [...html.matchAll(videoRegex)].map(m => m[1]);
+    const posters = [...html.matchAll(posterRegex)].map(m => m[1]);
+    urls.forEach((url, i) => {
+      if (i < 30) {
+        results.push({
+          id: i,
+          title: `Coverr Video ${i+1}`,
+          thumbnail: posters[i] || '',
+          duration: 0,
+          downloads: [{ label: 'MP4', url }],
+          source: 'Coverr',
+          pageUrl: url,
+        });
+      }
+    });
+    return results;
+  }
+}
+
+// ══════════════════════════════════════════
+//  Pexels (免费，需要API Key，这里提供无Key回退)
+// ══════════════════════════════════════════
+async function searchPexels(query, category) {
+  const searchQuery = query || category || 'nature';
+  // Pexels 有公开页面，不需要 API 也能抓取搜索结果页
+  const pageUrl = `https://www.pexels.com/search/videos/${encodeURIComponent(searchQuery)}/`;
+
+  try {
+    const resp = await fetch(CORS_PROXY + encodeURIComponent(pageUrl));
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const html = await resp.text();
+
+    // 从 HTML 中提取视频数据
+    const results = [];
+    // Pexels 在搜索结果中内嵌 JSON-LD 或 data 属性
+    const jsonMatch = html.match(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/gi) || [];
+    for (const match of jsonMatch) {
+      try {
+        const inner = match.replace(/<[^>]*>/g, '');
+        const parsed = JSON.parse(inner);
+        if (parsed?.props?.pageProps?.searchData) {
+          const videos = parsed.props.pageProps.searchData;
+          videos.forEach(v => {
+            results.push({
+              id: v.id,
+              title: v.title || 'Untitled',
+              thumbnail: v.image || v.thumbnail || '',
+              duration: v.duration || 0,
+              downloads: (v.video_files || []).map(f => ({
+                label: `${f.height}p`,
+                url: f.link || '',
+              })).filter(d => d.url),
+              source: 'Pexels',
+              pageUrl: v.url || `https://www.pexels.com/video/${v.id}/`,
+            });
+          });
+        }
+      } catch {}
+    }
+    if (results.length > 0) return results;
+
+    // 回退：从 HTML 中匹配视频链接
+    const videoMatch = html.match(/https:\/\/videos\.pexels\.com\/[^"'\s]+\.mp4[^"'\s]*/gi) || [];
+    const uniqueUrls = [...new Set(videoMatch)].slice(0, 30);
+    uniqueUrls.forEach((url, i) => {
+      results.push({
+        id: i,
+        title: `Pexels Video ${i+1}`,
+        thumbnail: '',
+        duration: 0,
+        downloads: [{ label: 'MP4', url }],
+        source: 'Pexels',
+        pageUrl: url,
+      });
+    });
+    return results;
+  } catch (e) {
+    console.warn('Pexels search failed:', e.message);
+    throw new Error('Pexels 搜索失败，请尝试其他源');
+  }
+}
+
+// ══════════════════════════════════════════
+//  渲染结果
+// ══════════════════════════════════════════
+function renderResults(results) {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = results.map(item => {
+    const dur = item.duration ? `${Math.floor(item.duration/60)}:${String(Math.floor(item.duration%60)).padStart(2,'0')}` : '--';
+    const thumbHtml = item.thumbnail
+      ? `<img src="${item.thumbnail}" alt="${item.title}" onerror="this.parentElement.innerHTML='<div style=height:160px;background:#222;display:flex;align-items:center;justify-content:center;color:#555>No Preview</div>'">`
+      : '<div style="height:160px;background:#222;display:flex;align-items:center;justify-content:center;color:#555">No Preview</div>';
+
+    const downloadBtns = item.downloads.map(d =>
+      `<a href="${d.url}" target="_blank" rel="noopener" class="${d.label === '查看页面' ? 'secondary' : ''}">⬇ ${d.label}</a>`
+    ).join('');
+
+    return `
+      <div class="card">
+        <div class="thumb-wrap" onclick="${item.downloads[0]?.url ? `previewVideo('${item.downloads[0].url}')` : `window.open('${item.pageUrl}')`}">
+          ${thumbHtml}
+          <div class="play-icon"><span>▶</span></div>
+        </div>
+        <div class="info">
+          <div class="title" title="${item.title}">${item.title}</div>
+          <div class="meta">
+            <span>⏱ ${dur}</span>
+            <span class="source-tag">${item.source}</span>
+          </div>
+        </div>
+        <div class="downloads">
+          ${downloadBtns || '<a href="'+item.pageUrl+'" target="_blank" class="secondary">🔗 打开页面</a>'}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function previewVideo(url) {
+  const modal = document.getElementById('previewModal');
+  const video = document.getElementById('previewVideo');
+  video.src = url;
+  modal.classList.add('show');
+}
+
+function closePreview() {
+  const modal = document.getElementById('previewModal');
+  const video = document.getElementById('previewVideo');
+  video.pause();
+  video.src = '';
+  modal.classList.remove('show');
+}
+
+// ══════════════════════════════════════════
+//  初始加载热门素材
+// ══════════════════════════════════════════
+(async function init() {
+  document.getElementById('pixabayKey').value = pixabayKey;
+  document.getElementById('searchInput').value = 'nature';
+  await search();
+})();
+</script>
+</body>
+</html>
